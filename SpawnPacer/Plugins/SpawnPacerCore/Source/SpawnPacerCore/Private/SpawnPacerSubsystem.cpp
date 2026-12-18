@@ -8,10 +8,10 @@
 #include "Engine/LatentActionManager.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "SpawnPacerPoolable.h"
-#include "TimerManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "SpawnPacerPoolable.h"
+#include "TimerManager.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(SpawnPacerSubsystem)
@@ -794,7 +794,13 @@ void USpawnPacerSubsystem::Unpark(FSpawnPacerParkedActor& Parked, const FTransfo
 	// its class has them (the class default object), not as they were at release (a dying enemy may have hidden itself
 	// first, S7 code review); the ticks that were on, back on.
 	const AActor* Fresh = Actor.GetClass()->GetDefaultObject<AActor>();
-	Actor.SetActorTransform(Transform, false, nullptr, ETeleportType::ResetPhysics);
+	// A fresh spawn places the root at the class's root template transform times the request's transform
+	// (AActor::PostSpawnInitialize, Actor.cpp:4312-4321, MultiplyWithRoot, the spawn default), so a root scaled in the
+	// constructor keeps its scale. A reuse places it the same way (found by the S8 clean-class soak: reused drones came
+	// back at scale 1 instead of 0.3). A Blueprint class whose root comes from its construction script has no native
+	// root here, and gets the request's transform as it is (02 section 13).
+	const USceneComponent* FreshRoot = Fresh->GetRootComponent();
+	Actor.SetActorTransform(FreshRoot ? FreshRoot->GetRelativeTransform() * Transform : Transform, false, nullptr, ETeleportType::ResetPhysics);
 	Actor.SetActorEnableCollision(Fresh->GetActorEnableCollision());
 	Actor.SetActorHiddenInGame(Fresh->IsHidden());
 	Actor.SetActorTickEnabled(Parked.bActorTickWasEnabled);

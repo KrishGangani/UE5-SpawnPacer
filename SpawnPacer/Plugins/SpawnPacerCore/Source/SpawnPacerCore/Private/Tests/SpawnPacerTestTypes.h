@@ -122,6 +122,9 @@ public:
 
 	void OnTimer() { ++TimerFired; }
 
+	/** Stage A: the root's scale set in the constructor, which a fresh spawn multiplies with the request's transform. */
+	static constexpr double RootScale = 0.5;
+
 	UPROPERTY()
 	TObjectPtr<USpawnPacerTestTickComponent> Ticker;
 

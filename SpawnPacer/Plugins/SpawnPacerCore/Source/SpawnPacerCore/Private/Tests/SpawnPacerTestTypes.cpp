@@ -71,6 +71,7 @@ ASpawnPacerTestPoolActor::ASpawnPacerTestPoolActor()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = true;
 	Ticker = CreateDefaultSubobject<USpawnPacerTestTickComponent>(TEXT("Ticker"));
+	GetRootComponent()->SetRelativeScale3D(FVector(RootScale)); // a class-level scale, as the demo enemies have
 }
 
 void ASpawnPacerTestPoolActor::Tick(float DeltaSeconds)

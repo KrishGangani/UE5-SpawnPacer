@@ -15,6 +15,10 @@ const TSet<FName>& FSpawnPacerResetVerifier::IgnoredByDefault()
 		TEXT("RelativeLocation"),
 		TEXT("RelativeRotation"),
 		TEXT("ComponentVelocity"),
+		// Scale is part of the request's transform too (a request may ask for any scale). Added in Stage A after the
+		// clean-class soak flagged every reused root's scale: that was a real placement defect, fixed in Unpark and
+		// covered by the test SpawnPacer.Pool.ReusedActorIsPlacedAsAFreshSpawn, not something to compare here.
+		TEXT("RelativeScale3D"),
 	};
 	return Ignored;
 }

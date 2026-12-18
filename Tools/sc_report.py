@@ -137,11 +137,15 @@ def report(batch: str) -> str:
                      if frames else f"| {config} | 0 | | | | | |")
 
     lines += ["", "## Memory per wave (SC6, stability)", "",
-              "PRE: the second before the wave request; live: from 1 s after the wave completed to the despawn request.", "",
+              "PRE: the second before the wave request; live: from 1 s after the wave completed to the despawn request. "
+              "Runs with more than 12 waves list waves 1-3, every 25th and the last.", "",
               "| Config | Wave | PhysicalUsedMB PRE | PhysicalUsedMB live | LLM/Total PRE | LLM/Total live |",
               "|---|---|---|---|---|---|"]
     for config, runs in sorted(groups.items()):
-        for index in range(max(len(r["waves"]) for r in runs)):
+        count = max(len(r["waves"]) for r in runs)
+        # A long (stability) run lists waves 1-3, every 25th and the last, enough to show any drift.
+        shown = range(count) if count <= 12 else sorted({0, 1, 2, count - 1, *range(24, count, 25)})
+        for index in shown:
             def at(key: str) -> list[float | None]:
                 return [r["waves"][index].get(key) if index < len(r["waves"]) else None for r in runs]
             lines.append(f"| {config} | {index + 1} | {across(at('physical_pre_mb'), 1)} | {across(at('physical_live_mb'), 1)} | "

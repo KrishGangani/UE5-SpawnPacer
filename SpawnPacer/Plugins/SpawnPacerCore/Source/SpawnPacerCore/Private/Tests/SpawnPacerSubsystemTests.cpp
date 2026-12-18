@@ -521,6 +521,51 @@ bool FSpawnPacerPoolReuseTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Stage A (found by the clean-class soak): a reused actor is placed exactly as a fresh spawn of the same request would
+// be: the class's root template (here a 0.5 scale) times the request's transform (here rotated and scaled by 2).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpawnPacerPoolPlacementTest, "SpawnPacer.Pool.ReusedActorIsPlacedAsAFreshSpawn", SpawnPacerTests::Flags)
+bool FSpawnPacerPoolPlacementTest::RunTest(const FString& Parameters)
+{
+	TArray<TWeakObjectPtr<AActor>> Spawned;
+	FTestPacerWorld Test;
+	if (!Test.IsReady(*this))
+	{
+		return false;
+	}
+	UClass* Class = ASpawnPacerTestPoolActor::StaticClass();
+	Test.Pacer->SetClassPoolCap(Class, 1);
+	const FTransform Wanted(FRotator(0.0, 45.0, 0.0), FVector(300.0, 200.0, 100.0), FVector(2.0));
+	auto Request = [&Test, &Spawned, &Wanted, Class]()
+	{
+		FSpawnPacerSpawnParams Params = FTestPacerWorld::Request(INDEX_NONE, FVector::ZeroVector, Class);
+		Params.Transform = Wanted;
+		Params.OnSpawned = [&Spawned](AActor& Actor) { Spawned.Add(&Actor); };
+		Test.Pacer->RequestSpawn(MoveTemp(Params));
+		Test.TickUntilIdle();
+	};
+	Request();
+	if (!TestEqual(TEXT("spawned"), Spawned.Num(), 1) || !TestTrue(TEXT("alive"), Spawned[0].IsValid()))
+	{
+		return false;
+	}
+	AActor* Actor = Spawned[0].Get();
+	const FTransform Fresh = Actor->GetRootComponent()->GetComponentTransform();
+	TestTrue(TEXT("a fresh spawn multiplies the root's scale"), Fresh.GetScale3D().Equals(FVector(2.0 * ASpawnPacerTestPoolActor::RootScale)));
+
+	Test.Pacer->RequestRelease(Actor);
+	Test.TickUntilIdle();
+	Request();
+	if (!TestTrue(TEXT("reused, not a new actor"), Spawned.Num() == 2 && Spawned[1].Get() == Actor))
+	{
+		return false;
+	}
+	const FTransform Reused = Actor->GetRootComponent()->GetComponentTransform();
+	TestTrue(TEXT("same location"), Reused.GetLocation().Equals(Fresh.GetLocation()));
+	TestTrue(TEXT("same rotation"), Reused.GetRotation().Equals(Fresh.GetRotation()));
+	TestTrue(TEXT("same scale"), Reused.GetScale3D().Equals(Fresh.GetScale3D()));
+	return true;
+}
+
 // 03 S7: a parked actor costs no tick, neither its own nor its components'.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpawnPacerPoolNoTickTest, "SpawnPacer.Pool.ParkedActorCostsNoTick", SpawnPacerTests::Flags)
 bool FSpawnPacerPoolNoTickTest::RunTest(const FString& Parameters)

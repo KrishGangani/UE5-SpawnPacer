@@ -2,6 +2,7 @@
 
 #include "SPBaselineSpawner.h"
 
+#include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
 #include "ProfilingDebugging/CsvProfiler.h"
@@ -134,7 +135,12 @@ void USPBaselineSpawner::BringIn(UWorld& World, const FSPWaveEntry& Entry)
 	{
 		if (ASPWaveActor* Actor = TakeFromPool(Entry.Class))
 		{
-			Actor->SetActorTransform(Entry.Transform, false, nullptr, ETeleportType::ResetPhysics);
+			// Placed as a fresh spawn would be: the class's root template transform times the wave transform
+			// (AActor::PostSpawnInitialize, MultiplyWithRoot), so a drone keeps its 0.3 scale. Stage A fix: before it,
+			// a reused B3 actor came back at scale 1 (larger than in every other configuration).
+			const USceneComponent* FreshRoot = Entry.Class->GetDefaultObject<AActor>()->GetRootComponent();
+			Actor->SetActorTransform(FreshRoot ? FreshRoot->GetRelativeTransform() * Entry.Transform : Entry.Transform,
+				false, nullptr, ETeleportType::ResetPhysics);
 			Actor->SetActorHiddenInGame(false);
 			Actor->SetActorEnableCollision(true);
 			Actor->SetActorTickEnabled(true); // does nothing for classes that can't tick
