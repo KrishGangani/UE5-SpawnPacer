@@ -1,0 +1,3957 @@
+{
+  "environment": {
+    "date": "2026-12-18T08:20:00",
+    "engine": "5.8.4 (CL 58902052)",
+    "build_config": "Development (packaged)",
+    "compiler": "MSVC 14.44.35229, Windows SDK 10.0.22621.0",
+    "cpu": "Intel(R) Core(TM) i7-14650HX",
+    "gpus": "Intel(R) UHD Graphics (driver 32.0.101.7088); NVIDIA GeForce RTX 5070 Laptop GPU (driver 32.0.16.2147)",
+    "ram_gb": "31.6",
+    "os": "Microsoft Windows 11 Home Single Language build 26300",
+    "power_plan": "Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)",
+    "on_ac_power": true,
+    "resolution": "1280x720 windowed, default scalability",
+    "common_args": "-windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd",
+    "cpu_affinity": "0xFFFF (performance cores only; hybrid CPU)"
+  },
+  "arguments": {
+    "configs": "SPS,SPP",
+    "wave_size": 500,
+    "work": "20000",
+    "runs": 2,
+    "waves": 3,
+    "warmup": 5.0,
+    "cycle": 12.0,
+    "life": 6.0,
+    "gc_after": 2.0,
+    "seed": 1,
+    "extra": "-LLM",
+    "cooldown": 5.0,
+    "label": "memory",
+    "no_prime": false,
+    "realtime": false,
+    "insights": false,
+    "dry_run": false,
+    "resummarize": null
+  },
+  "analysis_windows": {
+    "fps": 60.0,
+    "wave_window": 4.0,
+    "despawn_window": 2.0,
+    "gc_frames": 3,
+    "pre_window": 1.0,
+    "realtime": false
+  },
+  "runs": [
+    {
+      "name": "2026-12-18_082000_memory_SPS_W20000_r0_prime",
+      "config": "SPS",
+      "work": 20000,
+      "run": 0,
+      "priming": true,
+      "exit_code": 0,
+      "wall_seconds": 17.8,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P02_SpawnPacer\\Build\\Windows\\SpawnPacer\\Binaries\\Win64\\SpawnPacer.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPS_W20000_r0_prime -SPWork=20000 -SPConfig=SPS -SPBudgetMs=2.0 -LLM",
+      "capture": "2026-12-18_082000_memory_SPS_W20000_r0_prime.csv",
+      "finalised": true,
+      "events": {
+        "SPBench/WaveRequested": 3,
+        "PSO": 2,
+        "SPBench/WaveComplete": 3,
+        "SpawnPacer/BatchComplete 0": 1,
+        "SPBench/DespawnRequested": 3,
+        "SpawnPacer/BatchComplete 1": 1,
+        "SPBench/DespawnComplete": 3,
+        "SPBench/GCForced": 3,
+        "GC": 3,
+        "SpawnPacer/BatchComplete 2": 1,
+        "SpawnPacer/BatchComplete 3": 1,
+        "SpawnPacer/BatchComplete 4": 1,
+        "SpawnPacer/BatchComplete 5": 1,
+        "SPBench/BenchEnd": 1
+      },
+      "waves": 3,
+      "wave_latency_frames": [
+        103,
+        94,
+        95
+      ],
+      "windows": {
+        "W": {
+          "frames": 720,
+          "frame_time_frames": 720,
+          "columns": {
+            "FrameTime": {
+              "n": 720,
+              "mean": 6.849082083333333,
+              "min": 2.6732,
+              "median": 6.8811,
+              "p95": 8.48441,
+              "p99": 9.543384999999995,
+              "max": 12.6485
+            },
+            "GameThreadTime": {
+              "n": 720,
+              "mean": 6.735488888888889,
+              "min": 3.0791,
+              "median": 6.8169,
+              "p95": 8.5234,
+              "p99": 9.609656,
+              "max": 11.5276
+            },
+            "RenderThreadTime": {
+              "n": 720,
+              "mean": 6.033536388888889,
+              "min": 3.0542,
+              "median": 5.9912,
+              "p95": 7.62176,
+              "p99": 7.966832,
+              "max": 10.896
+            },
+            "GPUTime": {
+              "n": 720,
+              "mean": 2.561745,
+              "min": 2.1801,
+              "median": 2.49185,
+              "p95": 3.01402,
+              "p99": 3.2062029999999995,
+              "max": 3.4655
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 720,
+              "mean": 0.6885218055555555,
+              "min": 0.0009,
+              "median": 0.0016,
+              "p95": 1.860545,
+              "p99": 1.9608979999999991,
+              "max": 2.0799
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 720,
+              "mean": 0.35502208333333335,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.5654749999999993,
+              "p99": 1.8084839999999998,
+              "max": 1.9283
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 720,
+              "mean": 0.13555402777777778,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.6478849999999999,
+              "p99": 0.8226969999999998,
+              "max": 1.2422
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 720,
+              "mean": 0.009014722222222223,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.4254239999999989,
+              "max": 0.5714
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 720,
+              "mean": 0.1841786111111111,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.856765,
+              "p99": 1.0041269999999987,
+              "max": 1.3131
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 720,
+              "mean": 0.48813694444444444,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.6277449999999996,
+              "p99": 1.8092399999999997,
+              "max": 1.9302
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 499,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 720,
+              "mean": 2.9791666666666665,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 9.0,
+              "p99": 26.0,
+              "max": 30.0
+            },
+            "SPBench/RequestMs": {
+              "n": 720,
+              "mean": 0.00028416666666666667,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.1571
+            },
+            "PhysicalUsedMB": {
+              "n": 720,
+              "mean": 1349.9154738888888,
+              "min": 1316.0039,
+              "median": 1350.7168000000001,
+              "p95": 1359.254485,
+              "p99": 1359.6836,
+              "max": 1359.793
+            },
+            "LLM/Total": {
+              "n": 720,
+              "mean": 2515.2041725,
+              "min": 2496.0703,
+              "median": 2512.59965,
+              "p95": 2530.0508,
+              "p99": 2530.5908170000002,
+              "max": 2530.7695
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 295,
+              "mean": 1.6785054237288137,
+              "min": 0.3392,
+              "median": 1.715,
+              "p95": 1.91924,
+              "p99": 1.986192,
+              "max": 2.0799,
+              "over_budget": 0,
+              "forced": 0,
+              "over_budget_unforced": 0
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "D": {
+          "frames": 360,
+          "frame_time_frames": 360,
+          "columns": {
+            "FrameTime": {
+              "n": 360,
+              "mean": 4.735172777777778,
+              "min": 3.1074,
+              "median": 4.227399999999999,
+              "p95": 9.616805,
+              "p99": 12.369573,
+              "max": 12.973
+            },
+            "GameThreadTime": {
+              "n": 360,
+              "mean": 2.3707711111111114,
+              "min": 1.2791,
+              "median": 1.5740500000000002,
+              "p95": 9.51186,
+              "p99": 12.316552000000003,
+              "max": 12.8838
+            },
+            "RenderThreadTime": {
+              "n": 360,
+              "mean": 4.456519444444444,
+              "min": 3.1616,
+              "median": 4.1854,
+              "p95": 6.352125000000003,
+              "p99": 7.793651,
+              "max": 7.9531
+            },
+            "GPUTime": {
+              "n": 360,
+              "mean": 2.6526891666666668,
+              "min": 2.1008,
+              "median": 2.5878,
+              "p95": 3.27063,
+              "p99": 3.7047040000000027,
+              "max": 3.8968
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 360,
+              "mean": 0.16040666666666667,
+              "min": 0.0006,
+              "median": 0.001,
+              "p95": 1.9609800000000002,
+              "p99": 2.017964,
+              "max": 2.0763
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 360,
+              "mean": 0.15710944444444444,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.93211,
+              "p99": 1.9913690000000002,
+              "max": 2.0581
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 360,
+              "mean": 0.1559588888888889,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.916625,
+              "p99": 1.9752640000000001,
+              "max": 2.0462
+            },
+            "SpawnPacer/Jobs": {
+              "n": 360,
+              "mean": 4.166666666666667,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 44.10000000000002,
+              "p99": 62.690000000000225,
+              "max": 76.0
+            },
+            "SPBench/RequestMs": {
+              "n": 360,
+              "mean": 0.00042916666666666667,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0636
+            },
+            "PhysicalUsedMB": {
+              "n": 360,
+              "mean": 1352.5040930555556,
+              "min": 1348.8125,
+              "median": 1351.15235,
+              "p95": 1358.68926,
+              "p99": 1359.9288060000001,
+              "max": 1360.9102
+            },
+            "LLM/Total": {
+              "n": 360,
+              "mean": 2513.159027222222,
+              "min": 2503.7617,
+              "median": 2507.791,
+              "p95": 2527.846335,
+              "p99": 2529.0879299999997,
+              "max": 2530.4453
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 33,
+              "mean": 1.740081818181818,
+              "min": 0.0305,
+              "median": 1.9692,
+              "p95": 2.02914,
+              "p99": 2.0618999999999996,
+              "max": 2.0763,
+              "over_budget": 0,
+              "forced": 0,
+              "over_budget_unforced": 0
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "GC": {
+          "frames": 9,
+          "frame_time_frames": 9,
+          "columns": {
+            "FrameTime": {
+              "n": 9,
+              "mean": 9.253466666666666,
+              "min": 3.2029,
+              "median": 8.8407,
+              "p95": 13.95826,
+              "p99": 14.869652,
+              "max": 15.0975
+            },
+            "GameThreadTime": {
+              "n": 9,
+              "mean": 5.735600000000001,
+              "min": 1.807,
+              "median": 2.5395,
+              "p95": 13.448039999999999,
+              "p99": 14.277288,
+              "max": 14.4846
+            },
+            "RenderThreadTime": {
+              "n": 9,
+              "mean": 6.9679,
+              "min": 3.2793,
+              "median": 6.9266,
+              "p95": 10.15908,
+              "p99": 10.310535999999999,
+              "max": 10.3484
+            },
+            "GPUTime": {
+              "n": 9,
+              "mean": 2.5786444444444445,
+              "min": 2.2693,
+              "median": 2.5238,
+              "p95": 2.952,
+              "p99": 2.952,
+              "max": 2.952
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 9,
+              "mean": 0.0015666666666666667,
+              "min": 0.0009,
+              "median": 0.0012,
+              "p95": 0.00262,
+              "p99": 0.002684,
+              "max": 0.0027
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 9,
+              "mean": 1345.8967,
+              "min": 1336.8477,
+              "median": 1345.6719,
+              "p95": 1353.675,
+              "p99": 1354.935,
+              "max": 1355.25
+            },
+            "LLM/Total": {
+              "n": 9,
+              "mean": 2501.0581666666667,
+              "min": 2488.6797,
+              "median": 2499.0039,
+              "p95": 2515.62266,
+              "p99": 2517.015172,
+              "max": 2517.3633
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "PRE": {
+          "frames": 120,
+          "frame_time_frames": 121,
+          "columns": {
+            "FrameTime": {
+              "n": 121,
+              "mean": 4.392992561983471,
+              "min": 3.038,
+              "median": 4.2438,
+              "p95": 5.5877,
+              "p99": 6.680619999999999,
+              "max": 10.4208
+            },
+            "GameThreadTime": {
+              "n": 120,
+              "mean": 1.5651108333333332,
+              "min": 1.3657,
+              "median": 1.52605,
+              "p95": 1.8108449999999998,
+              "p99": 2.000776,
+              "max": 2.0622
+            },
+            "RenderThreadTime": {
+              "n": 120,
+              "mean": 4.331320833333334,
+              "min": 3.1927,
+              "median": 4.17445,
+              "p95": 5.57773,
+              "p99": 6.3088570000000015,
+              "max": 6.9754
+            },
+            "GPUTime": {
+              "n": 120,
+              "mean": 2.6153516666666667,
+              "min": 2.2603,
+              "median": 2.56955,
+              "p95": 3.127365,
+              "p99": 3.3946,
+              "max": 3.4466
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 120,
+              "mean": 0.0009966666666666668,
+              "min": 0.0006,
+              "median": 0.001,
+              "p95": 0.0013,
+              "p99": 0.0016620000000000003,
+              "max": 0.0022
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 120,
+              "mean": 1340.96344,
+              "min": 1337.4688,
+              "median": 1341.1230500000001,
+              "p95": 1343.8946950000002,
+              "p99": 1343.9259949999998,
+              "max": 1343.9375
+            },
+            "LLM/Total": {
+              "n": 120,
+              "mean": 2504.5289033333333,
+              "min": 2495.9414,
+              "median": 2504.2734499999997,
+              "p95": 2513.422095,
+              "p99": 2513.4625770000002,
+              "max": 2513.5039
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        }
+      },
+      "metadata": {
+        "hasheaderrowatend": "1",
+        "eventtimestamps": "1",
+        "platform": "Windows",
+        "config": "Development",
+        "buildversion": "++UE5+Release-5.8-CL-58902052",
+        "engineversion": "5.8.4-58902052+++UE5+Release-5.8",
+        "enginereleaseversion": "5.8.4",
+        "os": "Windows 11 (26H2) [10.0.26300.10251]",
+        "cpu": "GenuineIntel|Intel(R) Core(TM) i7-14650HX",
+        "pgoenabled": "0",
+        "pgoprofilingenabled": "0",
+        "ltoenabled": "0",
+        "asan": "0",
+        "mergedmodules": "0",
+        "compacttset": "0",
+        "loginid": "cb4377c742481910ba0f5999e88874c8",
+        "llm": "1",
+        "zenstreaming": "0",
+        "systemresolution.resx": "1280",
+        "systemresolution.resy": "720",
+        "extradevelopmentmemorymb": "0",
+        "verbatimrhiname": "D3D12",
+        "rhiname": "D3D12",
+        "rhifeaturelevel": "SM6",
+        "shaderplatform": "PCD3D_SM6",
+        "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "gpudriver": "621.47",
+        "deviceprofile": "Windows",
+        "largeworldcoordinates": "1",
+        "raytracing": "0",
+        "spruntag": "2026-12-18_082000_memory_SPS_W20000_r0_prime",
+        "spconfig": "SPS",
+        "spcountcap": "25",
+        "spbudgetms": "2.0",
+        "spbosssplit": "PerComponent",
+        "spdeviationk": "2.0",
+        "sppacing": "on",
+        "spwavesize": "500",
+        "spwaves": "3",
+        "spseed": "1",
+        "spwork": "20000",
+        "spwavehash": "0x29FD2F1C",
+        "spcycle": "12.0",
+        "splife": "6.0",
+        "spgcafter": "2.0",
+        "streamingpoolsizemb": "1000",
+        "csvid": "971A01384DD898B3F9C6A2878A87CC73",
+        "targetframerate": "165",
+        "starttimestamp": "1797562207",
+        "namedevents": "0",
+        "hasgtstalls": "0",
+        "vsyncenabled": "0",
+        "csvbench_timingstat_ns": "78.197500",
+        "csvbench_customstat_ns": "37.572500",
+        "csvbench_duration_ms": "4.630900",
+        "endtimestamp": "1797562219",
+        "captureduration": "12.263274",
+        "csvmaxfilebytesreached": "0",
+        "commandline": "-windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPS_W20000_r0_prime -SPWork=20000 -SPConfig=SPS -SPBudgetMs=2.0 -LLM"
+      },
+      "run_report": "2026-12-18_082000_memory_SPS_W20000_r0_prime_report.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_082000_memory_SPS_W20000_r1",
+      "config": "SPS",
+      "work": 20000,
+      "run": 1,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 17.3,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P02_SpawnPacer\\Build\\Windows\\SpawnPacer\\Binaries\\Win64\\SpawnPacer.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPS_W20000_r1 -SPWork=20000 -SPConfig=SPS -SPBudgetMs=2.0 -LLM",
+      "capture": "2026-12-18_082000_memory_SPS_W20000_r1.csv",
+      "finalised": true,
+      "events": {
+        "SPBench/WaveRequested": 3,
+        "PSO": 2,
+        "SPBench/WaveComplete": 3,
+        "SpawnPacer/BatchComplete 0": 1,
+        "SPBench/DespawnRequested": 3,
+        "SpawnPacer/BatchComplete 1": 1,
+        "SPBench/DespawnComplete": 3,
+        "SPBench/GCForced": 3,
+        "GC": 3,
+        "SpawnPacer/BatchComplete 2": 1,
+        "SpawnPacer/BatchComplete 3": 1,
+        "SpawnPacer/BatchComplete 4": 1,
+        "SpawnPacer/BatchComplete 5": 1,
+        "SPBench/BenchEnd": 1
+      },
+      "waves": 3,
+      "wave_latency_frames": [
+        109,
+        78,
+        89
+      ],
+      "windows": {
+        "W": {
+          "frames": 720,
+          "frame_time_frames": 720,
+          "columns": {
+            "FrameTime": {
+              "n": 720,
+              "mean": 6.7100301388888886,
+              "min": 3.2692,
+              "median": 6.6663,
+              "p95": 8.46325,
+              "p99": 9.095398999999999,
+              "max": 14.2278
+            },
+            "GameThreadTime": {
+              "n": 720,
+              "mean": 6.568239305555556,
+              "min": 2.8456,
+              "median": 6.5489,
+              "p95": 8.334825,
+              "p99": 9.260930999999998,
+              "max": 14.1277
+            },
+            "RenderThreadTime": {
+              "n": 720,
+              "mean": 5.944056250000001,
+              "min": 3.4119,
+              "median": 5.914,
+              "p95": 7.444934999999999,
+              "p99": 7.996797,
+              "max": 10.7944
+            },
+            "GPUTime": {
+              "n": 720,
+              "mean": 2.5580630555555555,
+              "min": 2.1601,
+              "median": 2.503,
+              "p95": 3.0221199999999997,
+              "p99": 3.2563169999999997,
+              "max": 3.9355
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 720,
+              "mean": 0.6533375,
+              "min": 0.0008,
+              "median": 0.0015,
+              "p95": 1.8984050000000001,
+              "p99": 1.9787069999999993,
+              "max": 2.1027
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 720,
+              "mean": 0.33792930555555556,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.5272949999999996,
+              "p99": 1.798881,
+              "max": 2.0073
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 720,
+              "mean": 0.12717333333333333,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.6366149999999994,
+              "p99": 0.836765999999999,
+              "max": 1.0728
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 720,
+              "mean": 0.008597222222222221,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.3725139999999995,
+              "max": 0.604
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 720,
+              "mean": 0.17508569444444444,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.81824,
+              "p99": 0.9737489999999976,
+              "max": 1.283
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 720,
+              "mean": 0.46265972222222224,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.5953149999999998,
+              "p99": 1.805198999999999,
+              "max": 1.9989
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 498,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 720,
+              "mean": 2.9791666666666665,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 10.0,
+              "p99": 26.0,
+              "max": 31.0
+            },
+            "SPBench/RequestMs": {
+              "n": 720,
+              "mean": 0.00039055555555555556,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.2389
+            },
+            "PhysicalUsedMB": {
+              "n": 720,
+              "mean": 1379.1389541666667,
+              "min": 1343.8945,
+              "median": 1379.7578,
+              "p95": 1390.086685,
+              "p99": 1390.293917,
+              "max": 1390.5898
+            },
+            "LLM/Total": {
+              "n": 720,
+              "mean": 2594.6988230555553,
+              "min": 2572.3242,
+              "median": 2594.1836,
+              "p95": 2605.83259,
+              "p99": 2606.025818,
+              "max": 2606.082
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 279,
+              "mean": 1.683989247311828,
+              "min": 0.3505,
+              "median": 1.7117,
+              "p95": 1.9380499999999998,
+              "p99": 2.02602,
+              "max": 2.1027,
+              "over_budget": 0,
+              "forced": 0,
+              "over_budget_unforced": 0
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "D": {
+          "frames": 360,
+          "frame_time_frames": 360,
+          "columns": {
+            "FrameTime": {
+              "n": 360,
+              "mean": 4.775650833333334,
+              "min": 2.6185,
+              "median": 4.3606,
+              "p95": 8.17418,
+              "p99": 10.384303000000001,
+              "max": 10.9369
+            },
+            "GameThreadTime": {
+              "n": 360,
+              "mean": 2.2562344444444444,
+              "min": 1.249,
+              "median": 1.6562000000000001,
+              "p95": 8.174490000000002,
+              "p99": 10.268563,
+              "max": 10.9716
+            },
+            "RenderThreadTime": {
+              "n": 360,
+              "mean": 4.549478055555555,
+              "min": 2.841,
+              "median": 4.3807,
+              "p95": 6.112475,
+              "p99": 6.833140000000005,
+              "max": 7.4726
+            },
+            "GPUTime": {
+              "n": 360,
+              "mean": 2.6523308333333335,
+              "min": 2.1645,
+              "median": 2.5453,
+              "p95": 3.3692,
+              "p99": 3.8292800000000007,
+              "max": 4.2677
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 360,
+              "mean": 0.13527083333333334,
+              "min": 0.0006,
+              "median": 0.001,
+              "p95": 1.9478700000000002,
+              "p99": 2.0065910000000002,
+              "max": 2.0298
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 360,
+              "mean": 0.13234527777777777,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.90762,
+              "p99": 1.9823200000000003,
+              "max": 1.9955
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 360,
+              "mean": 0.13129916666666666,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.8918000000000001,
+              "p99": 1.9683950000000001,
+              "max": 1.9783
+            },
+            "SpawnPacer/Jobs": {
+              "n": 360,
+              "mean": 4.166666666666667,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 49.30000000000007,
+              "p99": 69.41000000000003,
+              "max": 76.0
+            },
+            "SPBench/RequestMs": {
+              "n": 360,
+              "mean": 0.0003602777777777777,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0515
+            },
+            "PhysicalUsedMB": {
+              "n": 360,
+              "mean": 1382.051931388889,
+              "min": 1373.0547,
+              "median": 1382.9922,
+              "p95": 1389.71169,
+              "p99": 1390.553998,
+              "max": 1392.0234
+            },
+            "LLM/Total": {
+              "n": 360,
+              "mean": 2596.278514722222,
+              "min": 2585.7734,
+              "median": 2599.00585,
+              "p95": 2605.200765,
+              "p99": 2606.202577,
+              "max": 2608.0703
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 27,
+              "mean": 1.7899592592592592,
+              "min": 0.1235,
+              "median": 1.9846,
+              "p95": 2.02401,
+              "p99": 2.028474,
+              "max": 2.0298,
+              "over_budget": 0,
+              "forced": 0,
+              "over_budget_unforced": 0
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "GC": {
+          "frames": 9,
+          "frame_time_frames": 9,
+          "columns": {
+            "FrameTime": {
+              "n": 9,
+              "mean": 9.405177777777778,
+              "min": 3.5732,
+              "median": 9.5612,
+              "p95": 15.183939999999998,
+              "p99": 16.997668,
+              "max": 17.4511
+            },
+            "GameThreadTime": {
+              "n": 9,
+              "mean": 5.837011111111111,
+              "min": 1.6848,
+              "median": 2.5012,
+              "p95": 14.736919999999998,
+              "p99": 16.519544,
+              "max": 16.9652
+            },
+            "RenderThreadTime": {
+              "n": 9,
+              "mean": 6.820333333333334,
+              "min": 3.5691,
+              "median": 5.217,
+              "p95": 11.8074,
+              "p99": 12.4026,
+              "max": 12.5514
+            },
+            "GPUTime": {
+              "n": 9,
+              "mean": 2.8221555555555558,
+              "min": 2.2127,
+              "median": 2.6751,
+              "p95": 3.5311,
+              "p99": 3.5311,
+              "max": 3.5311
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 9,
+              "mean": 0.0012222222222222222,
+              "min": 0.001,
+              "median": 0.0011,
+              "p95": 0.0018199999999999996,
+              "p99": 0.002044,
+              "max": 0.0021
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 9,
+              "mean": 1374.7300222222223,
+              "min": 1361.4961,
+              "median": 1373.1367,
+              "p95": 1384.63122,
+              "p99": 1385.788724,
+              "max": 1386.0781
+            },
+            "LLM/Total": {
+              "n": 9,
+              "mean": 2583.5976666666666,
+              "min": 2570.1016,
+              "median": 2584.4141,
+              "p95": 2594.88908,
+              "p99": 2595.165336,
+              "max": 2595.2344
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 1
+        },
+        "PRE": {
+          "frames": 120,
+          "frame_time_frames": 121,
+          "columns": {
+            "FrameTime": {
+              "n": 121,
+              "mean": 3.95729173553719,
+              "min": 2.6295,
+              "median": 3.8017,
+              "p95": 4.8075,
+              "p99": 5.784299999999998,
+              "max": 10.4971
+            },
+            "GameThreadTime": {
+              "n": 120,
+              "mean": 1.5227058333333334,
+              "min": 1.2634,
+              "median": 1.48705,
+              "p95": 2.010135,
+              "p99": 2.220692,
+              "max": 2.28
+            },
+            "RenderThreadTime": {
+              "n": 120,
+              "mean": 3.8927241666666665,
+              "min": 2.952,
+              "median": 3.76105,
+              "p95": 4.721895,
+              "p99": 5.265371000000001,
+              "max": 6.0059
+            },
+            "GPUTime": {
+              "n": 120,
+              "mean": 2.9117175,
+              "min": 2.5583,
+              "median": 2.83405,
+              "p95": 3.5183799999999996,
+              "p99": 3.7259,
+              "max": 3.7937
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 120,
+              "mean": 0.0011891666666666667,
+              "min": 0.0006,
+              "median": 0.0009,
+              "p95": 0.0012,
+              "p99": 0.0022240000000000007,
+              "max": 0.0316
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 120,
+              "mean": 1368.7744166666666,
+              "min": 1362.7148,
+              "median": 1369.2617,
+              "p95": 1373.41137,
+              "p99": 1373.5664,
+              "max": 1373.5781
+            },
+            "LLM/Total": {
+              "n": 120,
+              "mean": 2579.477729166667,
+              "min": 2571.1289,
+              "median": 2579.4883,
+              "p95": 2587.5665950000002,
+              "p99": 2587.600859,
+              "max": 2587.6602
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 1,
+              "mean": 0.0316,
+              "min": 0.0316,
+              "median": 0.0316,
+              "p95": 0.0316,
+              "p99": 0.0316,
+              "max": 0.0316,
+              "over_budget": 0,
+              "forced": 0,
+              "over_budget_unforced": 0
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        }
+      },
+      "metadata": {
+        "hasheaderrowatend": "1",
+        "eventtimestamps": "1",
+        "platform": "Windows",
+        "config": "Development",
+        "buildversion": "++UE5+Release-5.8-CL-58902052",
+        "engineversion": "5.8.4-58902052+++UE5+Release-5.8",
+        "enginereleaseversion": "5.8.4",
+        "os": "Windows 11 (26H2) [10.0.26300.10251]",
+        "cpu": "GenuineIntel|Intel(R) Core(TM) i7-14650HX",
+        "pgoenabled": "0",
+        "pgoprofilingenabled": "0",
+        "ltoenabled": "0",
+        "asan": "0",
+        "mergedmodules": "0",
+        "compacttset": "0",
+        "loginid": "cb4377c742481910ba0f5999e88874c8",
+        "llm": "1",
+        "zenstreaming": "0",
+        "systemresolution.resx": "1280",
+        "systemresolution.resy": "720",
+        "extradevelopmentmemorymb": "0",
+        "verbatimrhiname": "D3D12",
+        "rhiname": "D3D12",
+        "rhifeaturelevel": "SM6",
+        "shaderplatform": "PCD3D_SM6",
+        "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "gpudriver": "621.47",
+        "deviceprofile": "Windows",
+        "largeworldcoordinates": "1",
+        "raytracing": "0",
+        "spruntag": "2026-12-18_082000_memory_SPS_W20000_r1",
+        "spconfig": "SPS",
+        "spcountcap": "25",
+        "spbudgetms": "2.0",
+        "spbosssplit": "PerComponent",
+        "spdeviationk": "2.0",
+        "sppacing": "on",
+        "spwavesize": "500",
+        "spwaves": "3",
+        "spseed": "1",
+        "spwork": "20000",
+        "spwavehash": "0x29FD2F1C",
+        "spcycle": "12.0",
+        "splife": "6.0",
+        "spgcafter": "2.0",
+        "streamingpoolsizemb": "1000",
+        "csvid": "C69608C046FEF154600EC896F0F1828A",
+        "targetframerate": "165",
+        "starttimestamp": "1797562230",
+        "namedevents": "0",
+        "hasgtstalls": "0",
+        "vsyncenabled": "0",
+        "csvbench_timingstat_ns": "83.540000",
+        "csvbench_customstat_ns": "45.567500",
+        "csvbench_duration_ms": "5.164400",
+        "endtimestamp": "1797562242",
+        "captureduration": "11.973708",
+        "csvmaxfilebytesreached": "0",
+        "commandline": "-windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPS_W20000_r1 -SPWork=20000 -SPConfig=SPS -SPBudgetMs=2.0 -LLM"
+      },
+      "run_report": "2026-12-18_082000_memory_SPS_W20000_r1_report.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_082000_memory_SPP_W20000_r1",
+      "config": "SPP",
+      "work": 20000,
+      "run": 1,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 16.6,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P02_SpawnPacer\\Build\\Windows\\SpawnPacer\\Binaries\\Win64\\SpawnPacer.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPP_W20000_r1 -SPWork=20000 -SPConfig=SPP -SPBudgetMs=2.0 -LLM",
+      "capture": "2026-12-18_082000_memory_SPP_W20000_r1.csv",
+      "finalised": true,
+      "events": {
+        "SPBench/WaveRequested": 3,
+        "PSO": 2,
+        "SPBench/WaveComplete": 3,
+        "SpawnPacer/BatchComplete 0": 1,
+        "SPBench/DespawnRequested": 3,
+        "SpawnPacer/BatchComplete 1": 1,
+        "SPBench/DespawnComplete": 3,
+        "SPBench/GCForced": 3,
+        "GC": 3,
+        "SpawnPacer/BatchComplete 2": 1,
+        "SpawnPacer/BatchComplete 3": 1,
+        "SpawnPacer/BatchComplete 4": 1,
+        "SpawnPacer/BatchComplete 5": 1,
+        "SPBench/BenchEnd": 1
+      },
+      "waves": 3,
+      "wave_latency_frames": [
+        11,
+        8,
+        8
+      ],
+      "windows": {
+        "W": {
+          "frames": 720,
+          "frame_time_frames": 720,
+          "columns": {
+            "FrameTime": {
+              "n": 720,
+              "mean": 6.547913472222222,
+              "min": 2.8484,
+              "median": 6.530749999999999,
+              "p95": 7.610734999999997,
+              "p99": 8.962940999999995,
+              "max": 12.5734
+            },
+            "GameThreadTime": {
+              "n": 720,
+              "mean": 6.326570972222222,
+              "min": 3.0866,
+              "median": 6.3764,
+              "p95": 7.463294999999995,
+              "p99": 8.987115,
+              "max": 12.9705
+            },
+            "RenderThreadTime": {
+              "n": 720,
+              "mean": 6.152332638888889,
+              "min": 3.5665,
+              "median": 6.1041,
+              "p95": 7.441765,
+              "p99": 7.843147999999999,
+              "max": 11.4729
+            },
+            "GPUTime": {
+              "n": 720,
+              "mean": 2.583827361111111,
+              "min": 2.2497,
+              "median": 2.5143500000000003,
+              "p95": 3.0397899999999995,
+              "p99": 3.2127679999999983,
+              "max": 4.2478
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 720,
+              "mean": 0.07238791666666668,
+              "min": 0.0008,
+              "median": 0.0013,
+              "p95": 0.0029,
+              "p99": 2.0112389999999998,
+              "max": 2.0322
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 720,
+              "mean": 0.06958,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 1.978378,
+              "max": 1.9993
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 720,
+              "mean": 2.0833333333333335,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 59.809999999999945,
+              "max": 88.0
+            },
+            "SPBench/RequestMs": {
+              "n": 720,
+              "mean": 0.00010083333333333334,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0315
+            },
+            "PhysicalUsedMB": {
+              "n": 720,
+              "mean": 1368.46859625,
+              "min": 1338.4688,
+              "median": 1370.5,
+              "p95": 1375.7308899999998,
+              "p99": 1376.297076,
+              "max": 1376.3789
+            },
+            "LLM/Total": {
+              "n": 720,
+              "mean": 2557.894107638889,
+              "min": 2536.2852,
+              "median": 2561.2617,
+              "p95": 2563.308795,
+              "p99": 2563.680636,
+              "max": 2564.3242
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 31,
+              "mean": 1.6520322580645161,
+              "min": 0.045,
+              "median": 1.9974,
+              "p95": 2.0263999999999998,
+              "p99": 2.03163,
+              "max": 2.0322,
+              "over_budget": 0,
+              "forced": 0,
+              "over_budget_unforced": 0
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "D": {
+          "frames": 360,
+          "frame_time_frames": 360,
+          "columns": {
+            "FrameTime": {
+              "n": 360,
+              "mean": 4.222484166666667,
+              "min": 2.6806,
+              "median": 4.0386,
+              "p95": 5.78338,
+              "p99": 8.483370000000011,
+              "max": 9.6104
+            },
+            "GameThreadTime": {
+              "n": 360,
+              "mean": 1.8747872222222222,
+              "min": 1.2253,
+              "median": 1.50205,
+              "p95": 3.29641500000001,
+              "p99": 8.754450000000004,
+              "max": 9.0505
+            },
+            "RenderThreadTime": {
+              "n": 360,
+              "mean": 4.151475,
+              "min": 2.9417,
+              "median": 4.01785,
+              "p95": 5.812075,
+              "p99": 6.737463000000001,
+              "max": 7.4559
+            },
+            "GPUTime": {
+              "n": 360,
+              "mean": 2.847226388888889,
+              "min": 2.1207,
+              "median": 2.8198,
+              "p95": 3.51045,
+              "p99": 3.855135,
+              "max": 3.942
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 360,
+              "mean": 0.09533972222222221,
+              "min": 0.0007,
+              "median": 0.001,
+              "p95": 0.018030000000003554,
+              "p99": 2.036043,
+              "max": 2.0541
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 360,
+              "mean": 0.09192166666666667,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.015105000000003433,
+              "p99": 1.986092,
+              "max": 1.9951
+            },
+            "SpawnPacer/Jobs": {
+              "n": 360,
+              "mean": 4.166666666666667,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.8500000000001933,
+              "p99": 101.6400000000001,
+              "max": 112.0
+            },
+            "SPBench/RequestMs": {
+              "n": 360,
+              "mean": 0.00038750000000000004,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0511
+            },
+            "PhysicalUsedMB": {
+              "n": 360,
+              "mean": 1368.382946111111,
+              "min": 1363.6172,
+              "median": 1368.7069999999999,
+              "p95": 1373.8828,
+              "p99": 1375.016988,
+              "max": 1375.7969
+            },
+            "LLM/Total": {
+              "n": 360,
+              "mean": 2556.3112405555557,
+              "min": 2546.2266,
+              "median": 2559.40035,
+              "p95": 2564.033545,
+              "p99": 2565.172662,
+              "max": 2565.2695
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 18,
+              "mean": 1.8862055555555557,
+              "min": 0.315,
+              "median": 2.02555,
+              "p95": 2.04662,
+              "p99": 2.052604,
+              "max": 2.0541,
+              "over_budget": 0,
+              "forced": 0,
+              "over_budget_unforced": 0
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "GC": {
+          "frames": 9,
+          "frame_time_frames": 9,
+          "columns": {
+            "FrameTime": {
+              "n": 9,
+              "mean": 6.642422222222223,
+              "min": 3.209,
+              "median": 6.0818,
+              "p95": 10.403859999999998,
+              "p99": 11.751892,
+              "max": 12.0889
+            },
+            "GameThreadTime": {
+              "n": 9,
+              "mean": 3.5648999999999997,
+              "min": 1.5119,
+              "median": 2.0928,
+              "p95": 6.40598,
+              "p99": 6.882076,
+              "max": 7.0011
+            },
+            "RenderThreadTime": {
+              "n": 9,
+              "mean": 6.289755555555555,
+              "min": 3.3153,
+              "median": 5.4522,
+              "p95": 10.579419999999999,
+              "p99": 11.998204,
+              "max": 12.3529
+            },
+            "GPUTime": {
+              "n": 9,
+              "mean": 2.7653444444444446,
+              "min": 2.539,
+              "median": 2.7914,
+              "p95": 2.9581399999999998,
+              "p99": 3.0221080000000002,
+              "max": 3.0381
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 9,
+              "mean": 0.0011333333333333334,
+              "min": 0.0008,
+              "median": 0.001,
+              "p95": 0.0017799999999999997,
+              "p99": 0.0020359999999999996,
+              "max": 0.0021
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 9,
+              "mean": 1363.6358444444445,
+              "min": 1355.3867,
+              "median": 1364.9766,
+              "p95": 1369.56718,
+              "p99": 1369.982156,
+              "max": 1370.0859
+            },
+            "LLM/Total": {
+              "n": 9,
+              "mean": 2547.6727333333333,
+              "min": 2537.2734,
+              "median": 2550.4414,
+              "p95": 2555.23356,
+              "p99": 2555.512312,
+              "max": 2555.582
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "PRE": {
+          "frames": 120,
+          "frame_time_frames": 121,
+          "columns": {
+            "FrameTime": {
+              "n": 121,
+              "mean": 3.837282644628099,
+              "min": 2.938,
+              "median": 3.7339,
+              "p95": 4.6676,
+              "p99": 5.297859999999999,
+              "max": 9.0566
+            },
+            "GameThreadTime": {
+              "n": 120,
+              "mean": 1.4622941666666667,
+              "min": 1.2514,
+              "median": 1.42395,
+              "p95": 1.7910899999999996,
+              "p99": 1.96696,
+              "max": 2.1213
+            },
+            "RenderThreadTime": {
+              "n": 120,
+              "mean": 3.7836475000000003,
+              "min": 2.9495,
+              "median": 3.6687000000000003,
+              "p95": 4.711655,
+              "p99": 5.0750980000000006,
+              "max": 5.3105
+            },
+            "GPUTime": {
+              "n": 120,
+              "mean": 2.8748225,
+              "min": 2.5722,
+              "median": 2.7578,
+              "p95": 3.492695,
+              "p99": 3.604923,
+              "max": 3.6394
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 120,
+              "mean": 0.0010341666666666667,
+              "min": 0.0008,
+              "median": 0.001,
+              "p95": 0.0013,
+              "p99": 0.0017810000000000002,
+              "max": 0.0024
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 120,
+              "mean": 1358.1116533333334,
+              "min": 1354.7344,
+              "median": 1358.0859500000001,
+              "p95": 1361.250585,
+              "p99": 1361.282958,
+              "max": 1361.2969
+            },
+            "LLM/Total": {
+              "n": 120,
+              "mean": 2543.1139966666665,
+              "min": 2535.1797,
+              "median": 2542.9960499999997,
+              "p95": 2550.8164,
+              "p99": 2550.899336,
+              "max": 2550.9375
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        }
+      },
+      "metadata": {
+        "hasheaderrowatend": "1",
+        "eventtimestamps": "1",
+        "platform": "Windows",
+        "config": "Development",
+        "buildversion": "++UE5+Release-5.8-CL-58902052",
+        "engineversion": "5.8.4-58902052+++UE5+Release-5.8",
+        "enginereleaseversion": "5.8.4",
+        "os": "Windows 11 (26H2) [10.0.26300.10251]",
+        "cpu": "GenuineIntel|Intel(R) Core(TM) i7-14650HX",
+        "pgoenabled": "0",
+        "pgoprofilingenabled": "0",
+        "ltoenabled": "0",
+        "asan": "0",
+        "mergedmodules": "0",
+        "compacttset": "0",
+        "loginid": "cb4377c742481910ba0f5999e88874c8",
+        "llm": "1",
+        "zenstreaming": "0",
+        "systemresolution.resx": "1280",
+        "systemresolution.resy": "720",
+        "extradevelopmentmemorymb": "0",
+        "verbatimrhiname": "D3D12",
+        "rhiname": "D3D12",
+        "rhifeaturelevel": "SM6",
+        "shaderplatform": "PCD3D_SM6",
+        "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "gpudriver": "621.47",
+        "deviceprofile": "Windows",
+        "largeworldcoordinates": "1",
+        "raytracing": "0",
+        "spruntag": "2026-12-18_082000_memory_SPP_W20000_r1",
+        "spconfig": "SPP",
+        "spcountcap": "25",
+        "spbudgetms": "2.0",
+        "spbosssplit": "PerComponent",
+        "spdeviationk": "2.0",
+        "sppacing": "on",
+        "spwavesize": "500",
+        "spwaves": "3",
+        "spseed": "1",
+        "spwork": "20000",
+        "spwavehash": "0x29FD2F1C",
+        "spcycle": "12.0",
+        "splife": "6.0",
+        "spgcafter": "2.0",
+        "streamingpoolsizemb": "1000",
+        "csvid": "4143B1A842B56247468BCA9F21D7ACAE",
+        "targetframerate": "165",
+        "starttimestamp": "1797562253",
+        "namedevents": "0",
+        "hasgtstalls": "0",
+        "vsyncenabled": "0",
+        "csvbench_timingstat_ns": "65.542500",
+        "csvbench_customstat_ns": "37.552500",
+        "csvbench_duration_ms": "4.124000",
+        "endtimestamp": "1797562264",
+        "captureduration": "11.35981",
+        "csvmaxfilebytesreached": "0",
+        "commandline": "-windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPP_W20000_r1 -SPWork=20000 -SPConfig=SPP -SPBudgetMs=2.0 -LLM"
+      },
+      "run_report": "2026-12-18_082000_memory_SPP_W20000_r1_report.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_082000_memory_SPP_W20000_r2",
+      "config": "SPP",
+      "work": 20000,
+      "run": 2,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 16.8,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P02_SpawnPacer\\Build\\Windows\\SpawnPacer\\Binaries\\Win64\\SpawnPacer.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPP_W20000_r2 -SPWork=20000 -SPConfig=SPP -SPBudgetMs=2.0 -LLM",
+      "capture": "2026-12-18_082000_memory_SPP_W20000_r2.csv",
+      "finalised": true,
+      "events": {
+        "SPBench/WaveRequested": 3,
+        "PSO": 2,
+        "SPBench/WaveComplete": 3,
+        "SpawnPacer/BatchComplete 0": 1,
+        "SPBench/DespawnRequested": 3,
+        "SpawnPacer/BatchComplete 1": 1,
+        "SPBench/DespawnComplete": 3,
+        "SPBench/GCForced": 3,
+        "GC": 3,
+        "SpawnPacer/BatchComplete 2": 1,
+        "SpawnPacer/BatchComplete 3": 1,
+        "SpawnPacer/BatchComplete 4": 1,
+        "SpawnPacer/BatchComplete 5": 1,
+        "SPBench/BenchEnd": 1
+      },
+      "waves": 3,
+      "wave_latency_frames": [
+        11,
+        7,
+        8
+      ],
+      "windows": {
+        "W": {
+          "frames": 720,
+          "frame_time_frames": 720,
+          "columns": {
+            "FrameTime": {
+              "n": 720,
+              "mean": 6.47598125,
+              "min": 2.382,
+              "median": 6.46205,
+              "p95": 7.620604999999999,
+              "p99": 9.140151,
+              "max": 13.5367
+            },
+            "GameThreadTime": {
+              "n": 720,
+              "mean": 6.1969819444444445,
+              "min": 3.4603,
+              "median": 6.21635,
+              "p95": 7.234435,
+              "p99": 9.122328999999999,
+              "max": 13.2355
+            },
+            "RenderThreadTime": {
+              "n": 720,
+              "mean": 6.128615833333333,
+              "min": 3.4918,
+              "median": 6.0992,
+              "p95": 7.497319999999998,
+              "p99": 8.125535999999999,
+              "max": 10.9791
+            },
+            "GPUTime": {
+              "n": 720,
+              "mean": 2.5660597222222226,
+              "min": 2.2215,
+              "median": 2.5111499999999998,
+              "p95": 3.030735,
+              "p99": 3.277637999999998,
+              "max": 4.0168
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 720,
+              "mean": 0.07357611111111112,
+              "min": 0.0007,
+              "median": 0.0012,
+              "p95": 0.0021,
+              "p99": 2.012858,
+              "max": 2.409
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 720,
+              "mean": 0.07069611111111111,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 1.9812649999999996,
+              "max": 2.1912
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 720,
+              "mean": 2.0833333333333335,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 69.0,
+              "max": 87.0
+            },
+            "SPBench/RequestMs": {
+              "n": 720,
+              "mean": 0.00013611111111111113,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0559
+            },
+            "PhysicalUsedMB": {
+              "n": 720,
+              "mean": 1395.7622993055554,
+              "min": 1363.1172,
+              "median": 1398.1035499999998,
+              "p95": 1403.605695,
+              "p99": 1405.420048,
+              "max": 1405.5312
+            },
+            "LLM/Total": {
+              "n": 720,
+              "mean": 2623.4804970833334,
+              "min": 2603.3008,
+              "median": 2626.3867,
+              "p95": 2629.87968,
+              "p99": 2630.094717,
+              "max": 2630.2227
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 29,
+              "mean": 1.7979620689655174,
+              "min": 0.1706,
+              "median": 1.9863,
+              "p95": 2.14614,
+              "p99": 2.355828,
+              "max": 2.409,
+              "over_budget": 2,
+              "forced": 0,
+              "over_budget_unforced": 2
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "D": {
+          "frames": 360,
+          "frame_time_frames": 360,
+          "columns": {
+            "FrameTime": {
+              "n": 360,
+              "mean": 3.994878055555555,
+              "min": 2.4058,
+              "median": 3.84605,
+              "p95": 5.392695000000001,
+              "p99": 8.27644800000001,
+              "max": 9.1072
+            },
+            "GameThreadTime": {
+              "n": 360,
+              "mean": 1.8409933333333335,
+              "min": 1.2661,
+              "median": 1.4987,
+              "p95": 2.601285000000011,
+              "p99": 8.169750000000004,
+              "max": 8.9963
+            },
+            "RenderThreadTime": {
+              "n": 360,
+              "mean": 3.921272777777778,
+              "min": 2.746,
+              "median": 3.7929500000000003,
+              "p95": 5.261480000000001,
+              "p99": 6.504698,
+              "max": 8.0192
+            },
+            "GPUTime": {
+              "n": 360,
+              "mean": 2.763001111111111,
+              "min": 2.1404,
+              "median": 2.72285,
+              "p95": 3.424045,
+              "p99": 3.6683100000000004,
+              "max": 3.7958
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 360,
+              "mean": 0.08764944444444445,
+              "min": 0.0006,
+              "median": 0.0009,
+              "p95": 0.003685000000000292,
+              "p99": 2.03682,
+              "max": 2.0554
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 360,
+              "mean": 0.08449611111111112,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 1.983446,
+              "max": 1.9976
+            },
+            "SpawnPacer/Jobs": {
+              "n": 360,
+              "mean": 4.166666666666667,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 102.41000000000003,
+              "max": 110.0
+            },
+            "SPBench/RequestMs": {
+              "n": 360,
+              "mean": 0.0003427777777777778,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0424
+            },
+            "PhysicalUsedMB": {
+              "n": 360,
+              "mean": 1396.0039594444445,
+              "min": 1390.5234,
+              "median": 1395.4062,
+              "p95": 1401.59475,
+              "p99": 1404.247699,
+              "max": 1404.4102
+            },
+            "LLM/Total": {
+              "n": 360,
+              "mean": 2622.325500277778,
+              "min": 2612.875,
+              "median": 2625.2383,
+              "p95": 2630.3872850000002,
+              "p99": 2631.188126,
+              "max": 2631.4375
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 18,
+              "mean": 1.7351999999999999,
+              "min": 0.0281,
+              "median": 2.01635,
+              "p95": 2.044605,
+              "p99": 2.053241,
+              "max": 2.0554,
+              "over_budget": 0,
+              "forced": 0,
+              "over_budget_unforced": 0
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "GC": {
+          "frames": 9,
+          "frame_time_frames": 9,
+          "columns": {
+            "FrameTime": {
+              "n": 9,
+              "mean": 6.299555555555555,
+              "min": 3.4837,
+              "median": 6.1898,
+              "p95": 9.626199999999999,
+              "p99": 10.824279999999998,
+              "max": 11.1238
+            },
+            "GameThreadTime": {
+              "n": 9,
+              "mean": 3.4190555555555555,
+              "min": 1.92,
+              "median": 2.146,
+              "p95": 6.17944,
+              "p99": 6.452048,
+              "max": 6.5202
+            },
+            "RenderThreadTime": {
+              "n": 9,
+              "mean": 5.634722222222222,
+              "min": 3.5093,
+              "median": 4.1864,
+              "p95": 10.150279999999999,
+              "p99": 11.529416,
+              "max": 11.8742
+            },
+            "GPUTime": {
+              "n": 9,
+              "mean": 2.848288888888889,
+              "min": 2.5425,
+              "median": 2.8756,
+              "p95": 3.1687,
+              "p99": 3.1687,
+              "max": 3.1687
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 9,
+              "mean": 0.0010444444444444444,
+              "min": 0.0008,
+              "median": 0.0009,
+              "p95": 0.0016199999999999997,
+              "p99": 0.001844,
+              "max": 0.0019
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 9,
+              "mean": 1391.405811111111,
+              "min": 1383.6797,
+              "median": 1391.8984,
+              "p95": 1397.40154,
+              "p99": 1398.442788,
+              "max": 1398.7031
+            },
+            "LLM/Total": {
+              "n": 9,
+              "mean": 2614.0846333333334,
+              "min": 2600.5195,
+              "median": 2616.9883,
+              "p95": 2622.2711,
+              "p99": 2622.56358,
+              "max": 2622.6367
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "PRE": {
+          "frames": 120,
+          "frame_time_frames": 121,
+          "columns": {
+            "FrameTime": {
+              "n": 121,
+              "mean": 3.855082644628099,
+              "min": 2.6667,
+              "median": 3.7964,
+              "p95": 4.8569,
+              "p99": 5.23938,
+              "max": 9.4035
+            },
+            "GameThreadTime": {
+              "n": 120,
+              "mean": 1.5038491666666667,
+              "min": 1.3024,
+              "median": 1.4718,
+              "p95": 1.8961299999999999,
+              "p99": 2.070882,
+              "max": 2.2627
+            },
+            "RenderThreadTime": {
+              "n": 120,
+              "mean": 3.7967575,
+              "min": 3.0265,
+              "median": 3.73865,
+              "p95": 4.645079999999999,
+              "p99": 5.000919,
+              "max": 5.1243
+            },
+            "GPUTime": {
+              "n": 120,
+              "mean": 2.779500833333333,
+              "min": 2.4465,
+              "median": 2.67335,
+              "p95": 3.3885,
+              "p99": 3.53886,
+              "max": 3.618
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 120,
+              "mean": 0.0009016666666666667,
+              "min": 0.0007,
+              "median": 0.0009,
+              "p95": 0.0011049999999999999,
+              "p99": 0.0013,
+              "max": 0.0014
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 120,
+              "mean": 1385.3512058333333,
+              "min": 1382.2188,
+              "median": 1385.3633,
+              "p95": 1388.371685,
+              "p99": 1388.451618,
+              "max": 1388.4609
+            },
+            "LLM/Total": {
+              "n": 120,
+              "mean": 2608.9117533333333,
+              "min": 2601.2891,
+              "median": 2608.9043,
+              "p95": 2616.5156,
+              "p99": 2616.5625,
+              "max": 2616.5664
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        }
+      },
+      "metadata": {
+        "hasheaderrowatend": "1",
+        "eventtimestamps": "1",
+        "platform": "Windows",
+        "config": "Development",
+        "buildversion": "++UE5+Release-5.8-CL-58902052",
+        "engineversion": "5.8.4-58902052+++UE5+Release-5.8",
+        "enginereleaseversion": "5.8.4",
+        "os": "Windows 11 (26H2) [10.0.26300.10251]",
+        "cpu": "GenuineIntel|Intel(R) Core(TM) i7-14650HX",
+        "pgoenabled": "0",
+        "pgoprofilingenabled": "0",
+        "ltoenabled": "0",
+        "asan": "0",
+        "mergedmodules": "0",
+        "compacttset": "0",
+        "loginid": "cb4377c742481910ba0f5999e88874c8",
+        "llm": "1",
+        "zenstreaming": "0",
+        "systemresolution.resx": "1280",
+        "systemresolution.resy": "720",
+        "extradevelopmentmemorymb": "0",
+        "verbatimrhiname": "D3D12",
+        "rhiname": "D3D12",
+        "rhifeaturelevel": "SM6",
+        "shaderplatform": "PCD3D_SM6",
+        "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "gpudriver": "621.47",
+        "deviceprofile": "Windows",
+        "largeworldcoordinates": "1",
+        "raytracing": "0",
+        "spruntag": "2026-12-18_082000_memory_SPP_W20000_r2",
+        "spconfig": "SPP",
+        "spcountcap": "25",
+        "spbudgetms": "2.0",
+        "spbosssplit": "PerComponent",
+        "spdeviationk": "2.0",
+        "sppacing": "on",
+        "spwavesize": "500",
+        "spwaves": "3",
+        "spseed": "1",
+        "spwork": "20000",
+        "spwavehash": "0x29FD2F1C",
+        "spcycle": "12.0",
+        "splife": "6.0",
+        "spgcafter": "2.0",
+        "streamingpoolsizemb": "1000",
+        "csvid": "6E9AE9E24E5E19CE66D9F68319383202",
+        "targetframerate": "165",
+        "starttimestamp": "1797562274",
+        "namedevents": "0",
+        "hasgtstalls": "0",
+        "vsyncenabled": "0",
+        "csvbench_timingstat_ns": "64.855000",
+        "csvbench_customstat_ns": "39.427500",
+        "csvbench_duration_ms": "4.171400",
+        "endtimestamp": "1797562285",
+        "captureduration": "11.18873",
+        "csvmaxfilebytesreached": "0",
+        "commandline": "-windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPP_W20000_r2 -SPWork=20000 -SPConfig=SPP -SPBudgetMs=2.0 -LLM"
+      },
+      "run_report": "2026-12-18_082000_memory_SPP_W20000_r2_report.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_082000_memory_SPS_W20000_r2",
+      "config": "SPS",
+      "work": 20000,
+      "run": 2,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 16.8,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P02_SpawnPacer\\Build\\Windows\\SpawnPacer\\Binaries\\Win64\\SpawnPacer.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPS_W20000_r2 -SPWork=20000 -SPConfig=SPS -SPBudgetMs=2.0 -LLM",
+      "capture": "2026-12-18_082000_memory_SPS_W20000_r2.csv",
+      "finalised": true,
+      "events": {
+        "SPBench/WaveRequested": 3,
+        "PSO": 2,
+        "SPBench/WaveComplete": 3,
+        "SpawnPacer/BatchComplete 0": 1,
+        "SPBench/DespawnRequested": 3,
+        "SpawnPacer/BatchComplete 1": 1,
+        "SPBench/DespawnComplete": 3,
+        "SPBench/GCForced": 3,
+        "GC": 3,
+        "SpawnPacer/BatchComplete 2": 1,
+        "SpawnPacer/BatchComplete 3": 1,
+        "SpawnPacer/BatchComplete 4": 1,
+        "SpawnPacer/BatchComplete 5": 1,
+        "SPBench/BenchEnd": 1
+      },
+      "waves": 3,
+      "wave_latency_frames": [
+        96,
+        76,
+        78
+      ],
+      "windows": {
+        "W": {
+          "frames": 720,
+          "frame_time_frames": 720,
+          "columns": {
+            "FrameTime": {
+              "n": 720,
+              "mean": 6.387124027777777,
+              "min": 2.513,
+              "median": 6.399,
+              "p95": 7.853544999999998,
+              "p99": 8.493546999999998,
+              "max": 12.7252
+            },
+            "GameThreadTime": {
+              "n": 720,
+              "mean": 6.215069166666667,
+              "min": 3.0418,
+              "median": 6.11435,
+              "p95": 7.916424999999999,
+              "p99": 8.605290999999996,
+              "max": 12.9969
+            },
+            "RenderThreadTime": {
+              "n": 720,
+              "mean": 5.711727638888889,
+              "min": 3.5047,
+              "median": 5.6548,
+              "p95": 7.0558499999999995,
+              "p99": 7.5594269999999995,
+              "max": 11.2603
+            },
+            "GPUTime": {
+              "n": 720,
+              "mean": 2.524883472222222,
+              "min": 2.2017,
+              "median": 2.44885,
+              "p95": 2.9710049999999995,
+              "p99": 3.2411589999999997,
+              "max": 3.7861
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 720,
+              "mean": 0.6036881944444444,
+              "min": 0.0007,
+              "median": 0.0014,
+              "p95": 1.88724,
+              "p99": 1.9997699999999992,
+              "max": 2.4421
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 720,
+              "mean": 0.3063822222222222,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.3869399999999996,
+              "p99": 1.8204909999999994,
+              "max": 2.1142
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 720,
+              "mean": 0.11678333333333334,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.5712049999999997,
+              "p99": 0.7529829999999987,
+              "max": 1.0974
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 720,
+              "mean": 0.006941666666666667,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.30819199999999874,
+              "max": 0.5529
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 720,
+              "mean": 0.16943555555555556,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.7997699999999999,
+              "p99": 0.8859459999999997,
+              "max": 1.1969
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 720,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 720,
+              "mean": 0.4211975,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.5252599999999998,
+              "p99": 1.8341639999999986,
+              "max": 2.1035
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 504,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 720,
+              "mean": 2.9791666666666665,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 10.0,
+              "p99": 27.809999999999945,
+              "max": 32.0
+            },
+            "SPBench/RequestMs": {
+              "n": 720,
+              "mean": 0.0002918055555555555,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.1664
+            },
+            "PhysicalUsedMB": {
+              "n": 720,
+              "mean": 1386.5821844444445,
+              "min": 1355.9453,
+              "median": 1388.8652499999998,
+              "p95": 1394.9414,
+              "p99": 1395.097135,
+              "max": 1395.8828
+            },
+            "LLM/Total": {
+              "n": 720,
+              "mean": 2609.9205372222223,
+              "min": 2587.3203,
+              "median": 2612.5351499999997,
+              "p95": 2615.7188,
+              "p99": 2615.8906,
+              "max": 2616.6367
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 253,
+              "mean": 1.7157221343873517,
+              "min": 0.273,
+              "median": 1.7605,
+              "p95": 1.9588999999999999,
+              "p99": 2.043292,
+              "max": 2.4421,
+              "over_budget": 1,
+              "forced": 0,
+              "over_budget_unforced": 1
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "D": {
+          "frames": 360,
+          "frame_time_frames": 360,
+          "columns": {
+            "FrameTime": {
+              "n": 360,
+              "mean": 4.357869444444445,
+              "min": 2.498,
+              "median": 3.9749,
+              "p95": 8.399255,
+              "p99": 10.86551,
+              "max": 11.8949
+            },
+            "GameThreadTime": {
+              "n": 360,
+              "mean": 2.1692555555555555,
+              "min": 1.2364,
+              "median": 1.4953,
+              "p95": 8.307170000000003,
+              "p99": 10.738495000000002,
+              "max": 11.8581
+            },
+            "RenderThreadTime": {
+              "n": 360,
+              "mean": 4.113761388888888,
+              "min": 2.916,
+              "median": 3.94015,
+              "p95": 5.543240000000001,
+              "p99": 7.041033000000001,
+              "max": 7.8138
+            },
+            "GPUTime": {
+              "n": 360,
+              "mean": 2.709411111111111,
+              "min": 2.0302,
+              "median": 2.6673,
+              "p95": 3.498705,
+              "p99": 4.064546,
+              "max": 4.2089
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 360,
+              "mean": 0.14270444444444447,
+              "min": 0.0006,
+              "median": 0.001,
+              "p95": 1.95509,
+              "p99": 2.01322,
+              "max": 2.0266
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 360,
+              "mean": 0.13989222222222222,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.93166,
+              "p99": 1.984505,
+              "max": 1.9986
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 360,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 360,
+              "mean": 0.13886,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 1.920275,
+              "p99": 1.969505,
+              "max": 1.9864
+            },
+            "SpawnPacer/Jobs": {
+              "n": 360,
+              "mean": 4.166666666666667,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 51.0,
+              "p99": 69.41000000000003,
+              "max": 83.0
+            },
+            "SPBench/RequestMs": {
+              "n": 360,
+              "mean": 0.00037944444444444446,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0602
+            },
+            "PhysicalUsedMB": {
+              "n": 360,
+              "mean": 1387.9365577777778,
+              "min": 1383.8125,
+              "median": 1387.3672000000001,
+              "p95": 1393.4626600000001,
+              "p99": 1395.5406180000002,
+              "max": 1396.2578
+            },
+            "LLM/Total": {
+              "n": 360,
+              "mean": 2610.1765641666666,
+              "min": 2607.4922,
+              "median": 2609.83985,
+              "p95": 2614.165075,
+              "p99": 2615.648248,
+              "max": 2617.0234
+            }
+          },
+          "active_work": {
+            "SpawnPacer/WorkMs": {
+              "n": 31,
+              "mean": 1.646816129032258,
+              "min": 0.1278,
+              "median": 1.9713,
+              "p95": 2.0220000000000002,
+              "p99": 2.02603,
+              "max": 2.0266,
+              "over_budget": 0,
+              "forced": 0,
+              "over_budget_unforced": 0
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "GC": {
+          "frames": 9,
+          "frame_time_frames": 9,
+          "columns": {
+            "FrameTime": {
+              "n": 9,
+              "mean": 8.418677777777779,
+              "min": 3.7509,
+              "median": 8.4306,
+              "p95": 12.634079999999999,
+              "p99": 13.062975999999999,
+              "max": 13.1702
+            },
+            "GameThreadTime": {
+              "n": 9,
+              "mean": 5.294133333333334,
+              "min": 1.81,
+              "median": 2.3088,
+              "p95": 12.09906,
+              "p99": 12.588532,
+              "max": 12.7109
+            },
+            "RenderThreadTime": {
+              "n": 9,
+              "mean": 6.1472444444444445,
+              "min": 3.8539,
+              "median": 4.772,
+              "p95": 9.796959999999999,
+              "p99": 10.454592,
+              "max": 10.619
+            },
+            "GPUTime": {
+              "n": 9,
+              "mean": 2.7038333333333333,
+              "min": 2.4661,
+              "median": 2.7003,
+              "p95": 2.9005,
+              "p99": 2.9005,
+              "max": 2.9005
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 9,
+              "mean": 0.0011333333333333334,
+              "min": 0.0008,
+              "median": 0.0011,
+              "p95": 0.0013599999999999999,
+              "p99": 0.001392,
+              "max": 0.0014
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 9,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 9,
+              "mean": 1381.1927111111113,
+              "min": 1374.2852,
+              "median": 1382.3945,
+              "p95": 1387.7218400000002,
+              "p99": 1388.863088,
+              "max": 1389.1484
+            },
+            "LLM/Total": {
+              "n": 9,
+              "mean": 2598.1063444444444,
+              "min": 2591.3945,
+              "median": 2596.5273,
+              "p95": 2604.69454,
+              "p99": 2604.842028,
+              "max": 2604.8789
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        },
+        "PRE": {
+          "frames": 120,
+          "frame_time_frames": 121,
+          "columns": {
+            "FrameTime": {
+              "n": 121,
+              "mean": 3.951138842975207,
+              "min": 2.7815,
+              "median": 3.7391,
+              "p95": 5.1512,
+              "p99": 6.705239999999996,
+              "max": 10.3632
+            },
+            "GameThreadTime": {
+              "n": 120,
+              "mean": 1.54796,
+              "min": 1.2677,
+              "median": 1.5029,
+              "p95": 1.9592049999999996,
+              "p99": 2.1328,
+              "max": 2.1912
+            },
+            "RenderThreadTime": {
+              "n": 120,
+              "mean": 3.884259166666667,
+              "min": 2.9644,
+              "median": 3.745,
+              "p95": 4.936599999999999,
+              "p99": 5.496414000000001,
+              "max": 6.7684
+            },
+            "GPUTime": {
+              "n": 120,
+              "mean": 2.5752441666666663,
+              "min": 2.1325,
+              "median": 2.5181,
+              "p95": 3.07829,
+              "p99": 3.3712880000000003,
+              "max": 3.3817
+            },
+            "SpawnPacer/WorkMs": {
+              "n": 120,
+              "mean": 0.0009616666666666667,
+              "min": 0.0006,
+              "median": 0.0009,
+              "p95": 0.0013,
+              "p99": 0.0016810000000000002,
+              "max": 0.0022
+            },
+            "SpawnPacer/SpawnMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ConstructMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/RegisterMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/FinishMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/DestroyMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/AcquireMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/ReleaseMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorSpawning": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "Exclusive/GameThread/ActorDestroying": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SpawnPacer/Jobs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "SPBench/RequestMs": {
+              "n": 120,
+              "mean": 0.0,
+              "min": 0.0,
+              "median": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "max": 0.0
+            },
+            "PhysicalUsedMB": {
+              "n": 120,
+              "mean": 1374.4687141666666,
+              "min": 1372.2422,
+              "median": 1374.3730500000001,
+              "p95": 1376.3398,
+              "p99": 1376.377613,
+              "max": 1376.3828
+            },
+            "LLM/Total": {
+              "n": 120,
+              "mean": 2597.11331,
+              "min": 2595.1328,
+              "median": 2596.9844000000003,
+              "p95": 2598.7148,
+              "p99": 2598.766731,
+              "max": 2598.7773
+            }
+          },
+          "over_33_3ms": 0,
+          "over_16_7ms": 0
+        }
+      },
+      "metadata": {
+        "hasheaderrowatend": "1",
+        "eventtimestamps": "1",
+        "platform": "Windows",
+        "config": "Development",
+        "buildversion": "++UE5+Release-5.8-CL-58902052",
+        "engineversion": "5.8.4-58902052+++UE5+Release-5.8",
+        "enginereleaseversion": "5.8.4",
+        "os": "Windows 11 (26H2) [10.0.26300.10251]",
+        "cpu": "GenuineIntel|Intel(R) Core(TM) i7-14650HX",
+        "pgoenabled": "0",
+        "pgoprofilingenabled": "0",
+        "ltoenabled": "0",
+        "asan": "0",
+        "mergedmodules": "0",
+        "compacttset": "0",
+        "loginid": "cb4377c742481910ba0f5999e88874c8",
+        "llm": "1",
+        "zenstreaming": "0",
+        "systemresolution.resx": "1280",
+        "systemresolution.resy": "720",
+        "extradevelopmentmemorymb": "0",
+        "verbatimrhiname": "D3D12",
+        "rhiname": "D3D12",
+        "rhifeaturelevel": "SM6",
+        "shaderplatform": "PCD3D_SM6",
+        "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "gpudriver": "621.47",
+        "deviceprofile": "Windows",
+        "largeworldcoordinates": "1",
+        "raytracing": "0",
+        "spruntag": "2026-12-18_082000_memory_SPS_W20000_r2",
+        "spconfig": "SPS",
+        "spcountcap": "25",
+        "spbudgetms": "2.0",
+        "spbosssplit": "PerComponent",
+        "spdeviationk": "2.0",
+        "sppacing": "on",
+        "spwavesize": "500",
+        "spwaves": "3",
+        "spseed": "1",
+        "spwork": "20000",
+        "spwavehash": "0x29FD2F1C",
+        "spcycle": "12.0",
+        "splife": "6.0",
+        "spgcafter": "2.0",
+        "streamingpoolsizemb": "1000",
+        "csvid": "FD1AE9854FC42474F7D54B9CD01F5759",
+        "targetframerate": "165",
+        "starttimestamp": "1797562296",
+        "namedevents": "0",
+        "hasgtstalls": "0",
+        "vsyncenabled": "0",
+        "csvbench_timingstat_ns": "81.700000",
+        "csvbench_customstat_ns": "38.892500",
+        "csvbench_duration_ms": "4.824000",
+        "endtimestamp": "1797562307",
+        "captureduration": "11.404624",
+        "csvmaxfilebytesreached": "0",
+        "commandline": "-windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -SPWaveSize=500 -SPWaves=3 -SPSeed=1 -SPWarmup=5.0 -SPCycle=12.0 -SPLife=6.0 -SPGCAfter=2.0 -SPRunTag=2026-12-18_082000_memory_SPS_W20000_r2 -SPWork=20000 -SPConfig=SPS -SPBudgetMs=2.0 -LLM"
+      },
+      "run_report": "2026-12-18_082000_memory_SPS_W20000_r2_report.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    }
+  ]
+}

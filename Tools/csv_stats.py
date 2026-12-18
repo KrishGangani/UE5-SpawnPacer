@@ -66,7 +66,7 @@ DEFAULT_COLUMNS = (
     "SpawnPacer/Jobs",
     "SPBench/RequestMs",
     "PhysicalUsedMB",
-    "LLM/Total",
+    "LLM/TrackedTotal",
 )
 
 FRAME_TIME_LAG = 1   # rows: FrameTime of frame N is written in row N + 1 (module docstring)
