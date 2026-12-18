@@ -4,11 +4,13 @@
 
 #include "Components/ActorComponent.h"
 #include "Components/SceneComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/LatentActionManager.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "SpawnPacerPoolable.h"
 #include "TimerManager.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 
@@ -18,6 +20,33 @@ DEFINE_LOG_CATEGORY_STATIC(LogSpawnPacer, Log, All);
 
 // CSV category of the per-frame telemetry (02 section 4.1) and the BatchComplete events.
 CSV_DEFINE_CATEGORY(SpawnPacer, true);
+
+// The console variables of 02 section 4.1 (S9). ECVF_Default, not cheat cvars: cheat cvars can't be set from ini files or
+// the command line (UE5-UpdateBudget 01b #11), and a benchmark sets them with -ini:Engine:[ConsoleVariables]:name=value.
+// Read every frame, so a change applies from the next SpawnPacer frame.
+static TAutoConsoleVariable<int32> CVarSpawnPacerEnabled(
+	TEXT("sp.Enabled"),
+	1,
+	TEXT("SpawnPacer pacing. 1: paced (a job starts only if it is predicted to fit the frame's budget). 0: pass-through: every queued job runs in the frame it reaches the head, unbudgeted (for A/B and overhead tests)."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<float> CVarSpawnPacerBudgetMs(
+	TEXT("sp.BudgetMs"),
+	-1.f,
+	TEXT("SpawnPacer: game-thread ms per frame for spawn, pool and destroy jobs. Negative: the subsystem's own budget (Project Settings > Spawn Pacer > Budget Ms, or SetBudgetMs)."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<int32> CVarSpawnPacerVerifyReset(
+	TEXT("sp.Pool.VerifyReset"),
+	-1,
+	TEXT("SpawnPacer reset verifier. 1: on, 0: off. -1: the subsystem's own switch (Project Settings > Spawn Pacer > Verify Reset, or SetVerifyReset). Snapshots are taken only while it is on."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<int32> CVarSpawnPacerDebug(
+	TEXT("sp.Debug"),
+	0,
+	TEXT("SpawnPacer debug view. 0: off. 1: one on-screen line per world with the last frame's spent and predicted ms, jobs, forced and cold jobs, pending requests and parked actors."),
+	ECVF_Default);
 
 namespace SpawnPacer
 {
@@ -200,6 +229,57 @@ void USpawnPacerSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	Queues.SetNum(SpawnPacer::NumPriorities); // never resized again: HeadQueue points into it
 	PostActorTickHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &USpawnPacerSubsystem::HandlePostActorTick);
+	ApplySettings();
+}
+
+void USpawnPacerSubsystem::ApplySettings()
+{
+	// Read once per world, so a run can't change halfway; the cvars can still override at any time.
+	const USpawnPacerSettings* Settings = GetDefault<USpawnPacerSettings>();
+	SetBudgetMs(Settings->BudgetMs);
+	CostModel.SetDeviationMultiplier(FMath::Max(0.0, static_cast<double>(Settings->DeviationMultiplier)));
+	bVerifyReset = Settings->bVerifyReset;
+	int32 Resolved = 0;
+	for (const FSpawnPacerClassRule& Rule : Settings->ClassRules)
+	{
+		// LoadSynchronous finds a native or already loaded class at once, and loads a Blueprint class that isn't loaded
+		// yet (a one-off cost at world start, never during play).
+		UClass* Class = Rule.Class.LoadSynchronous();
+		if (!Class)
+		{
+			UE_LOG(LogSpawnPacer, Warning, TEXT("Spawn Pacer settings: class rule for '%s' skipped, the class can't be found."), *Rule.Class.ToString());
+			continue;
+		}
+		++Resolved;
+		SetClassRule(Class, Rule.SplitMode);
+		if (Rule.PoolCap > 0)
+		{
+			SetClassPoolCap(Class, Rule.PoolCap);
+		}
+		if (!Rule.VerifierIgnore.IsEmpty())
+		{
+			SetClassVerifierIgnore(Class, TSet<FName>(Rule.VerifierIgnore));
+		}
+	}
+	UE_LOG(LogSpawnPacer, Log, TEXT("Spawn Pacer settings: budget %.3f ms, K %.2f, verify reset %d, %d of %d class rules applied."),
+		BudgetMs, CostModel.GetDeviationMultiplier(), bVerifyReset ? 1 : 0, Resolved, Settings->ClassRules.Num());
+}
+
+double USpawnPacerSubsystem::GetBudgetMs() const
+{
+	const float Override = CVarSpawnPacerBudgetMs.GetValueOnGameThread();
+	return Override >= 0.f ? static_cast<double>(Override) : BudgetMs;
+}
+
+bool USpawnPacerSubsystem::IsVerifyingReset() const
+{
+	const int32 Override = CVarSpawnPacerVerifyReset.GetValueOnGameThread();
+	return Override >= 0 ? Override != 0 : bVerifyReset;
+}
+
+bool USpawnPacerSubsystem::IsPacingEnabled()
+{
+	return CVarSpawnPacerEnabled.GetValueOnGameThread() != 0;
 }
 
 void USpawnPacerSubsystem::Deinitialize()
@@ -219,6 +299,8 @@ void USpawnPacerSubsystem::Deinitialize()
 	FreshSnapshots.Empty();
 	OnResetVerified.Clear();
 	OnBatchComplete.Clear();
+	OnBatchCompleted.Clear();
+	OnActorSpawned.Clear();
 	HeadQueue = nullptr;
 	Super::Deinitialize();
 }
@@ -271,6 +353,18 @@ bool USpawnPacerSubsystem::RequestSpawn(FSpawnPacerSpawnParams&& Params)
 	Request.CollisionHandling = Params.CollisionHandling;
 	AddToBatch(Params.BatchId);
 	return true;
+}
+
+bool USpawnPacerSubsystem::RequestSpawnFromBlueprint(TSubclassOf<AActor> Class, const FTransform& Transform, ESpawnPacerPriority Priority, int32 BatchId)
+{
+	FSpawnPacerSpawnParams Params;
+	Params.Class = Class;
+	Params.Transform = Transform;
+	Params.Priority = Priority;
+	Params.BatchId = BatchId;
+	// Capturing this is safe: the request lives in this subsystem's own queues, which Deinitialize empties.
+	Params.OnSpawned = [this, BatchId](AActor& Actor) { OnActorSpawned.Broadcast(&Actor, BatchId); };
+	return RequestSpawn(MoveTemp(Params));
 }
 
 bool USpawnPacerSubsystem::RequestRelease(AActor* Actor, ESpawnPacerPriority Priority, int32 BatchId)
@@ -486,7 +580,7 @@ bool USpawnPacerSubsystem::RunStage(FSpawnPacerRequest& Request)
 			End(Request, EOutcome::Dropped);
 			return true;
 		}
-		if (bVerifyReset && PoolCaps.FindRef(Actor->GetClass()) > 0 && !FreshSnapshots.Contains(Actor))
+		if (IsVerifyingReset() && PoolCaps.FindRef(Actor->GetClass()) > 0 && !FreshSnapshots.Contains(Actor))
 		{
 			// Fresh = right after its first FinishSpawning, before OnSpawned hands it to anyone (02 section 11).
 			FreshSnapshots.Add(Actor, FSpawnPacerResetVerifier::Capture(*Actor, VerifierIgnore.FindRef(Actor->GetClass())));
@@ -605,7 +699,7 @@ bool USpawnPacerSubsystem::RunStage(FSpawnPacerRequest& Request)
 		ParkedActors.Remove(Parked.Key);
 		AActor* Actor = Parked.Actor;
 		Unpark(Parked, Request.Transform);
-		if (bVerifyReset && IsValid(Actor))
+		if (IsVerifyingReset() && IsValid(Actor))
 		{
 			// Step 5 of the contract: verify, then Initialize (02 section 11).
 			if (const FSpawnPacerSnapshot* Fresh = FreshSnapshots.Find(Actor))
@@ -744,38 +838,54 @@ void USpawnPacerSubsystem::RunFrame()
 	Incoming.Reset();
 
 	// 2. The policy (S4): run the head job while it is predicted to fit. Each RunHead times exactly one stage.
-	LastFrameStats = FSpawnPacerScheduler::RunFrame(BudgetMs, CostModel,
-		[this]() -> TOptional<FSpawnCostKey>
+	auto PeekHead = [this]() -> TOptional<FSpawnCostKey>
+	{
+		const FSpawnPacerRequest* Head = FindHead();
+		if (!Head)
 		{
-			const FSpawnPacerRequest* Head = FindHead();
-			if (!Head)
-			{
-				return {};
-			}
-			// A Register job is keyed by the component's name (the same in every instance of the class, 02 section 4.1);
-			// an unseen name is predicted from its family (S6, SpawnCostModel.h). FindHead guarantees it is valid.
-			const FName Component = Head->NextStage == ESpawnPacerStage::Register
-				? Head->HeldBack[Head->NextHeldBack]->GetFName() : NAME_None;
-			return FSpawnCostKey{ Head->Class.Get(), Head->NextStage, Component };
-		},
-		[this]() -> double
+			return {};
+		}
+		// A Register job is keyed by the component's name (the same in every instance of the class, 02 section 4.1);
+		// an unseen name is predicted from its family (S6, SpawnCostModel.h). FindHead guarantees it is valid.
+		const FName Component = Head->NextStage == ESpawnPacerStage::Register
+			? Head->HeldBack[Head->NextHeldBack]->GetFName() : NAME_None;
+		return FSpawnCostKey{ Head->Class.Get(), Head->NextStage, Component };
+	};
+	auto RunHead = [this]() -> double
+	{
+		// The head is still the request FindHead returned: nothing between the peek and this call moves the queues.
+		FSpawnPacerQueue& Queue = *HeadQueue;
+		FSpawnPacerRequest& Request = Queue.Requests[Queue.Head];
+		const ESpawnPacerStage Stage = Request.NextStage;
+		const uint64 Start = FPlatformTime::Cycles64();
+		Running = &Request;
+		const bool bEnded = RunStage(Request); // may call user code; new requests go to Incoming, never to a queue
+		Running = nullptr;
+		const double Ms = FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - Start);
+		Frame.StageMs[static_cast<int32>(Stage)] += Ms;
+		if (bEnded)
 		{
-			// The head is still the request FindHead returned: nothing between the peek and this call moves the queues.
-			FSpawnPacerQueue& Queue = *HeadQueue;
-			FSpawnPacerRequest& Request = Queue.Requests[Queue.Head];
-			const ESpawnPacerStage Stage = Request.NextStage;
-			const uint64 Start = FPlatformTime::Cycles64();
-			Running = &Request;
-			const bool bEnded = RunStage(Request); // may call user code; new requests go to Incoming, never to a queue
-			Running = nullptr;
-			const double Ms = FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - Start);
-			Frame.StageMs[static_cast<int32>(Stage)] += Ms;
-			if (bEnded)
-			{
-				++Queue.Head;
-			}
-			return Ms;
-		});
+			++Queue.Head;
+		}
+		return Ms;
+	};
+	if (IsPacingEnabled())
+	{
+		LastFrameStats = FSpawnPacerScheduler::RunFrame(GetBudgetMs(), CostModel, PeekHead, RunHead);
+	}
+	else
+	{
+		// sp.Enabled 0, pass-through: every job that reaches the head runs now, unbudgeted, in request order. The model
+		// still learns, so switching pacing back on doesn't start cold.
+		LastFrameStats = FSpawnPacerFrameStats();
+		while (const TOptional<FSpawnCostKey> Head = PeekHead())
+		{
+			const double Measured = RunHead();
+			CostModel.Observe(*Head, Measured);
+			LastFrameStats.SpentMs += Measured;
+			++LastFrameStats.Jobs;
+		}
+	}
 
 	// 3. Compact: drop ended requests at the front once they are most of a queue (amortised; no per-request shifting).
 	for (FSpawnPacerQueue& Queue : Queues)
@@ -833,9 +943,30 @@ void USpawnPacerSubsystem::RunFrame()
 	// in the next frame's stats.
 	Frame = FFrameCounters();
 
+	if (CVarSpawnPacerDebug.GetValueOnGameThread() > 0)
+	{
+		ShowDebugLine();
+	}
+
 	for (const int32 BatchId : Completed)
 	{
 		CSV_EVENT(SpawnPacer, TEXT("BatchComplete %d"), BatchId);
 		OnBatchComplete.Broadcast(BatchId);
+		OnBatchCompleted.Broadcast(BatchId);
 	}
+}
+
+void USpawnPacerSubsystem::ShowDebugLine() const
+{
+	if (!GEngine)
+	{
+		return;
+	}
+	// One line per world (keyed by this subsystem), replaced every frame; orange when the frame went over its budget.
+	const double Budget = GetBudgetMs();
+	const bool bOver = IsPacingEnabled() && LastFrameStats.SpentMs > Budget;
+	const FString Line = FString::Printf(TEXT("SpawnPacer %s: %.2f / %.2f ms (predicted %.2f), %d jobs (%d forced, %d cold), %d pending, %d parked"),
+		IsPacingEnabled() ? TEXT("paced") : TEXT("pass-through"), LastFrameStats.SpentMs, Budget, LastFrameStats.PredictedMs,
+		LastFrameStats.Jobs, LastFrameStats.ForcedJobs, LastFrameStats.ColdJobs, GetNumPending(), ParkedActors.Num());
+	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, bOver ? FColor::Orange : FColor::Green, Line);
 }

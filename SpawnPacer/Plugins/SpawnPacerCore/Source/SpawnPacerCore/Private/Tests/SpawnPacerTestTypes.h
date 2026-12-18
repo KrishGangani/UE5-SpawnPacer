@@ -1,5 +1,5 @@
-// SpawnPacerCore - a minimal actor for the subsystem tests (SpawnPacerSubsystemTests.cpp). UHT only reads headers, so a
-// reflected test type lives in one. Like the engine's own test classes, it exists in every configuration and is hidden
+// SpawnPacerCore - the reflected types the tests use (SpawnPacer*Tests.cpp). UHT only reads headers, so a reflected test
+// type lives in one. Like the engine's own test classes, it exists in every configuration and is hidden
 // from editor pickers.
 
 #pragma once
@@ -9,6 +9,9 @@
 #include "SpawnPacerPoolable.h"
 #include "Templates/Function.h"
 #include "SpawnPacerTestTypes.generated.h"
+
+/** S8: a dynamic delegate on the pool test actor, so the verifier test can leave one bound. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FSpawnPacerTestUsedEvent);
 
 /**
  * An actor that records what happened to it. A test hands it a BeginPlay hook through the request's Initialize
@@ -132,4 +135,36 @@ public:
 	int32 Uses = 0;
 
 	bool bResetUses = true;
+
+	/** S8: bound during use by the verifier test (to HandleUsed), to leave a binding behind. */
+	UPROPERTY()
+	FSpawnPacerTestUsedEvent OnUsed;
+
+	UFUNCTION()
+	void HandleUsed() {}
+};
+
+/**
+ * S9: stands in for a Blueprint graph. It binds to the subsystem's Blueprint events by function name, as a Blueprint
+ * "Bind Event" node does, and counts what it receives.
+ */
+UCLASS(NotBlueprintable, HideDropdown)
+class USpawnPacerTestListener : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	UFUNCTION()
+	void HandleBatchCompleted(int32 BatchId) { CompletedBatches.Add(BatchId); }
+
+	UFUNCTION()
+	void HandleActorSpawned(AActor* Actor, int32 BatchId)
+	{
+		Spawned.Add(Actor);
+		SpawnedBatchIds.Add(BatchId);
+	}
+
+	TArray<int32> CompletedBatches;
+	TArray<TWeakObjectPtr<AActor>> Spawned;
+	TArray<int32> SpawnedBatchIds;
 };

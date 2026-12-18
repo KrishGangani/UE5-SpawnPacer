@@ -4,10 +4,12 @@
 
 #include "Camera/CameraActor.h"
 #include "Engine/Engine.h"
+#include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/PlatformTime.h"
 #include "Math/RandomStream.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Crc.h"
@@ -15,7 +17,9 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "ProfilingDebugging/CsvProfiler.h"
+#include "SPLeakyGrunt.h"
 #include "SPWaveActor.h"
+#include "SPWaveBrainComponent.h"
 #include "SpawnPacerSubsystem.h"
 #include "Stats/Stats.h"
 
@@ -56,6 +60,12 @@ namespace SPBench
 
 	/** SPP: how long the warm-up may be stretched for an unfinished pre-warm before the run fails. */
 	constexpr double MaxPrewarmWaitSeconds = 10.0;
+
+	/** S8 soak: pooled actors per class; the budget (correctness, not pacing: every step in one frame once the keys are
+	 *  warm); how many leak details go into the log (the report counts all of them). */
+	constexpr int32 SoakPerClass = 10;
+	constexpr double SoakBudgetMs = 1000.0;
+	constexpr int32 SoakLeaksLogged = 20;
 }
 
 /** Maps -SPBossSplit to a split mode by the enum's reflected names (Whole, Deferred, PerComponent; case-insensitive);
@@ -94,6 +104,9 @@ USPBenchmarkSubsystem::FRunSettings USPBenchmarkSubsystem::ReadRunSettings()
 	FParse::Value(CommandLine, TEXT("SPRunTag="), Read.RunTag);
 	Read.bExitWhenDone = FParse::Param(CommandLine, TEXT("SPExit"));
 	Read.bSpawnTimer = FParse::Param(CommandLine, TEXT("SPSpawnTimer"));
+	FParse::Value(CommandLine, TEXT("SPDeviationK="), Read.DeviationK);
+	FParse::Value(CommandLine, TEXT("SPSoak="), Read.SoakAcquires);
+	FParse::Value(CommandLine, TEXT("SPSeedLeak="), Read.SeedLeak);
 	// The tag names a file: keep it a plain file name, whatever the command line held.
 	Read.RunTag = FPaths::MakeValidFileName(Read.RunTag, TEXT('_'));
 	return Read;
@@ -153,6 +166,11 @@ void USPBenchmarkSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Super::OnWorldBeginPlay(InWorld);
 
 	Settings = ReadRunSettings();
+	if (Settings.SoakAcquires > 0)
+	{
+		StartSoak(InWorld); // S8: no wave script, no capture
+		return;
+	}
 	if (Settings.WaveSize <= 0)
 	{
 		return; // No workload requested: the world behaves like a normal empty map.
@@ -186,6 +204,10 @@ void USPBenchmarkSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		Pacer = InWorld.GetSubsystem<USpawnPacerSubsystem>();
 		check(Pacer); // the plugin is a hard dependency of this module, and this is a Game or PIE world
 		Pacer->SetBudgetMs(Settings.BudgetMs);
+		if (Settings.DeviationK >= 0.0)
+		{
+			Pacer->GetCostModel().SetDeviationMultiplier(Settings.DeviationK); // the K sweep (Phase 8)
+		}
 		Pacer->SetClassRule(ASPGrunt::StaticClass(), ESpawnPacerSplitMode::Deferred);
 		Pacer->SetClassRule(ASPBoss::StaticClass(), ParseSplitMode(Settings.BossSplit).GetValue()); // validated above
 		Pacer->OnBatchComplete.AddUObject(this, &USPBenchmarkSubsystem::HandleBatchComplete);
@@ -218,6 +240,10 @@ void USPBenchmarkSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	CSV_METADATA(TEXT("SPCountCap"), *FString::FromInt(Settings.CountCap));
 	CSV_METADATA(TEXT("SPBudgetMs"), *FString::SanitizeFloat(Settings.BudgetMs));
 	CSV_METADATA(TEXT("SPBossSplit"), Pacer ? *Settings.BossSplit : TEXT("n/a")); // only SpawnPacer uses it
+	CSV_METADATA(TEXT("SPDeviationK"), Pacer ? *FString::SanitizeFloat(Pacer->GetCostModel().GetDeviationMultiplier()) : TEXT("n/a"));
+	// sp.Enabled 0 (pass-through) is set from the command line (-ini:Engine:[ConsoleVariables]:sp.Enabled=0); recorded
+	// here so a capture shows which mode it measured.
+	CSV_METADATA(TEXT("SPPacing"), Pacer ? (USpawnPacerSubsystem::IsPacingEnabled() ? TEXT("on") : TEXT("pass-through")) : TEXT("n/a"));
 	CSV_METADATA(TEXT("SPWaveSize"), *FString::FromInt(Wave.Num()));
 	CSV_METADATA(TEXT("SPWaves"), *FString::FromInt(Settings.Waves));
 	CSV_METADATA(TEXT("SPSeed"), *FString::FromInt(Settings.Seed));
@@ -304,14 +330,17 @@ void USPBenchmarkSubsystem::StepScript(double SecondsInCapture)
 			Record.RequestFrame = Frame;
 			Record.RequestTime = Now;
 			ReadyThisWave = 0;
-			if (Baseline)
+			TimedRequest([this, &Record]()
 			{
-				Baseline->RequestWave(Wave);
-			}
-			else
-			{
-				RequestPacedWave(Record);
-			}
+				if (Baseline)
+				{
+					Baseline->RequestWave(Wave);
+				}
+				else
+				{
+					RequestPacedWave(Record);
+				}
+			});
 			CSV_EVENT(SPBench, TEXT("WaveRequested"));
 			NextStep = ECycleStep::Despawn;
 		}
@@ -321,14 +350,17 @@ void USPBenchmarkSubsystem::StepScript(double SecondsInCapture)
 		if (InCycle >= Settings.LifeSeconds)
 		{
 			WaveRecords.Last().DespawnRequestFrame = Frame;
-			if (Baseline)
+			TimedRequest([this]()
 			{
-				Baseline->RequestDespawn();
-			}
-			else
-			{
-				RequestPacedDespawn(WaveRecords.Last());
-			}
+				if (Baseline)
+				{
+					Baseline->RequestDespawn();
+				}
+				else
+				{
+					RequestPacedDespawn(WaveRecords.Last());
+				}
+			});
 			CSV_EVENT(SPBench, TEXT("DespawnRequested"));
 			NextStep = ECycleStep::ForceGC;
 		}
@@ -370,6 +402,10 @@ void USPBenchmarkSubsystem::Tick(float DeltaTime)
 
 	switch (Phase)
 	{
+	case ERunPhase::Soak:
+		TickSoak();
+		return;
+
 	case ERunPhase::WarmUp:
 		if (bPoolToFill)
 		{
@@ -435,7 +471,7 @@ void USPBenchmarkSubsystem::Tick(float DeltaTime)
 
 	case ERunPhase::Done:
 		++FramesSinceEnd;
-		if (FramesSinceEnd == 1)
+		if (FramesSinceEnd == 1 && Settings.SoakAcquires == 0) // a soak writes its own report (WriteSoakReport)
 		{
 			WriteRunReport();
 		}
@@ -548,6 +584,166 @@ void USPBenchmarkSubsystem::HandleBatchComplete(int32 BatchId)
 		}
 		return;
 	}
+}
+
+void USPBenchmarkSubsystem::TimedRequest(TFunctionRef<void()> Request)
+{
+	const uint64 Start = FPlatformTime::Cycles64();
+	Request();
+	CSV_CUSTOM_STAT(SPBench, RequestMs, FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - Start), ECsvCustomStatOp::Set);
+}
+
+void USPBenchmarkSubsystem::StartSoak(UWorld& InWorld)
+{
+	const int64 Leak = StaticEnum<ESPSeedLeak>()->GetValueByNameString(Settings.SeedLeak);
+	if (Leak < 0 || Leak > static_cast<int64>(ESPSeedLeak::Tick))
+	{
+		UE_LOG(LogSPBench, Error, TEXT("-SPSeedLeak=%s is not a seeded defect (None, ActorProperty, ComponentProperty, ComponentSet, Attachment, Delegate, Tick)."), *Settings.SeedLeak);
+		QuitRun(SPBench::InvalidRunExitCode);
+		return;
+	}
+	ASPLeakyGrunt::SeededLeak = static_cast<ESPSeedLeak>(Leak);
+	Settings.SeedLeak = StaticEnum<ESPSeedLeak>()->GetNameStringByValue(Leak); // its exact name, for the report
+
+	Pacer = InWorld.GetSubsystem<USpawnPacerSubsystem>();
+	check(Pacer);
+	Pacer->SetBudgetMs(SPBench::SoakBudgetMs);
+	Pacer->SetVerifyReset(true);
+	Pacer->OnResetVerified.AddUObject(this, &USPBenchmarkSubsystem::HandleResetVerified);
+	for (UClass* Class : { ASPDrone::StaticClass(), ASPCrate::StaticClass(), ASPGrunt::StaticClass(), ASPBoss::StaticClass(), ASPLeakyGrunt::StaticClass() })
+	{
+		Pacer->SetClassPoolCap(Class, SPBench::SoakPerClass);
+		Pacer->Prewarm(Class, SPBench::SoakPerClass); // the fresh snapshots are taken here, before any use
+	}
+	Phase = ERunPhase::Soak;
+	SoakStep = ESoakStep::Prewarm;
+	UE_LOG(LogSPBench, Display, TEXT("Soak: %d verified acquires, %d actors per class, seeded defect %s"),
+		Settings.SoakAcquires, SPBench::SoakPerClass, *Settings.SeedLeak);
+}
+
+void USPBenchmarkSubsystem::RequestSoakLives()
+{
+	// Every pooled actor, acquired at a grid position in front of the camera (the transform is a per-spawn parameter).
+	SoakLive.Reset();
+	const TWeakObjectPtr<USPBenchmarkSubsystem> WeakThis(this);
+	int32 Index = 0;
+	for (UClass* Class : { ASPDrone::StaticClass(), ASPCrate::StaticClass(), ASPGrunt::StaticClass(), ASPBoss::StaticClass(), ASPLeakyGrunt::StaticClass() })
+	{
+		for (int32 Copy = 0; Copy < SPBench::SoakPerClass; ++Copy, ++Index)
+		{
+			FSpawnPacerSpawnParams Params;
+			Params.Class = Class;
+			Params.Transform = FTransform(SPBench::WaveCenter + FVector(SPBench::GridSpacing * (Index / 10), SPBench::GridSpacing * (Index % 10), SPBench::WaveHeight));
+			Params.CollisionHandling = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Params.OnSpawned = [WeakThis](AActor& Actor)
+			{
+				if (USPBenchmarkSubsystem* Self = WeakThis.Get())
+				{
+					Self->SoakLive.Add(CastChecked<ASPWaveActor>(&Actor));
+					++Self->SoakAcquired;
+				}
+			};
+			Pacer->RequestSpawn(MoveTemp(Params));
+		}
+	}
+}
+
+void USPBenchmarkSubsystem::TickSoak()
+{
+	if (Pacer->GetNumPending() > 0)
+	{
+		return; // SpawnPacer works later in this frame: act once everything asked for has happened
+	}
+	switch (SoakStep)
+	{
+	case ESoakStep::Prewarm:
+	case ESoakStep::Acquire:
+		if (SoakAcquired >= Settings.SoakAcquires)
+		{
+			WriteSoakReport();
+			Phase = ERunPhase::Done; // quits a few frames later, as a wave run does
+			FramesSinceEnd = 0;
+			break;
+		}
+		RequestSoakLives();
+		SoakStep = ESoakStep::Use;
+		break;
+
+	case ESoakStep::Use:
+		// One life's simulated use, then release: the leaky grunts touch all six things SC5 seeds; the measured classes
+		// take damage, spend ammo, change state and arm a use timer, which their correct reset must undo or clear.
+		for (const TWeakObjectPtr<ASPWaveActor>& Live : SoakLive)
+		{
+			ASPWaveActor* Actor = Live.Get();
+			if (!Actor)
+			{
+				continue;
+			}
+			if (ASPLeakyGrunt* Leaky = Cast<ASPLeakyGrunt>(Actor))
+			{
+				Leaky->SimulateUse();
+			}
+			else
+			{
+				Actor->GetBrain()->SimulateUse();
+			}
+			SoakUsed.Add(Actor);
+			Pacer->RequestRelease(Actor);
+		}
+		SoakLive.Reset();
+		SoakStep = ESoakStep::Acquire;
+		break;
+	}
+}
+
+void USPBenchmarkSubsystem::HandleResetVerified(AActor& Actor, const TArray<FSpawnPacerLeak>& Leaks)
+{
+	++SoakVerified;
+	const FString Class = Actor.GetClass()->GetName();
+	const bool bInjected = ASPLeakyGrunt::SeededLeak != ESPSeedLeak::None && Actor.IsA<ASPLeakyGrunt>() && SoakUsed.Contains(&Actor);
+	bool bDetected = false;
+	for (const FSpawnPacerLeak& Leak : Leaks)
+	{
+		const FString Kind = FSpawnPacerResetVerifier::KindName(Leak.Kind);
+		++SoakLeaks.FindOrAdd(Class + TEXT(",") + Kind);
+		bDetected |= Kind == Settings.SeedLeak;
+		if (SoakLeakLogs < SPBench::SoakLeaksLogged)
+		{
+			++SoakLeakLogs; // Display, not Warning: a seeded run is meant to find leaks; the report is the verdict
+			UE_LOG(LogSPBench, Display, TEXT("Leak %s on %s: %s fresh=[%s] now=[%s]"), *Kind, *Actor.GetName(), *Leak.Where, *Leak.Fresh, *Leak.Now);
+		}
+	}
+	SoakInjected += bInjected ? 1 : 0;
+	SoakDetected += (bInjected && bDetected) ? 1 : 0;
+}
+
+void USPBenchmarkSubsystem::WriteSoakReport() const
+{
+	// The functional check of SC5: a use timer armed during a life must never fire (the pool clears timers on release).
+	int32 UseTimerFires = 0;
+	int32 Actors = 0;
+	for (const ASPWaveActor* Actor : TActorRange<ASPWaveActor>(GetWorld()))
+	{
+		UseTimerFires += Actor->GetBrain()->GetUseTimerFires();
+		++Actors;
+	}
+	FString Report = FString::Printf(TEXT("# soak run=%s seedleak=%s target=%d perclass=%d\n"),
+		*Settings.RunTag, *Settings.SeedLeak, Settings.SoakAcquires, SPBench::SoakPerClass);
+	Report += TEXT("acquired,verified,injected,detected,actors,use_timer_fires\n");
+	Report += FString::Printf(TEXT("%d,%d,%d,%d,%d,%d\n"), SoakAcquired, SoakVerified, SoakInjected, SoakDetected, Actors, UseTimerFires);
+	Report += TEXT("class,kind,leaks\n");
+	for (const TPair<FString, int32>& Leak : SoakLeaks)
+	{
+		Report += FString::Printf(TEXT("%s,%d\n"), *Leak.Key, Leak.Value);
+	}
+	const FString Path = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("SPRuns"), Settings.RunTag + TEXT("_soak.csv"));
+	if (!FFileHelper::SaveStringToFile(Report, *Path))
+	{
+		UE_LOG(LogSPBench, Error, TEXT("Could not write the soak report to %s"), *Path);
+		return;
+	}
+	UE_LOG(LogSPBench, Display, TEXT("Soak done: %d acquired, %d verified, seeded %s detected in %d of %d, %d use-timer firings over %d actors; report %s"),
+		SoakAcquired, SoakVerified, *Settings.SeedLeak, SoakDetected, SoakInjected, UseTimerFires, Actors, *FPaths::ConvertRelativePathToFull(Path));
 }
 
 void USPBenchmarkSubsystem::WriteRunReport() const

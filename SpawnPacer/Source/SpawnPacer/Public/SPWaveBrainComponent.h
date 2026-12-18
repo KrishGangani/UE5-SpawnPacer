@@ -50,6 +50,23 @@ public:
 	/** Stops the think timer. Called by a pool when it parks the actor, and by EndPlay. */
 	void StopThinking();
 
+	/**
+	 * One life's simulated use, for the S8 reset soak (SC5): damage taken, ammo spent, a state change, one think; and a
+	 * one-shot "use timer" of UseTimerSeconds that the pool's reset must clear (if it ever fires, the timer outlived the
+	 * life that armed it: the soak counts it, 01 section 6.4).
+	 */
+	void SimulateUse();
+
+	/** Damage only (the leaky grunt's seeded ComponentProperty defect puts its damage back after the reset). */
+	void ApplyDamage(float Amount) { Health -= Amount; }
+
+	/** The gameplay state back to a fresh brain's: health, ammo, state, think count. Called by the SpawnPacer pool's
+	 *  release (ASPWaveActor::OnPoolReleased_Implementation); the B3 baseline pool resets none of it, on purpose (05 D1). */
+	void ResetGameplayState();
+
+	/** How many times a use timer fired. Must stay 0 under a pool that clears timers on release (S8 soak). */
+	int32 GetUseTimerFires() const { return UseTimerFires; }
+
 	float GetHealth() const { return Health; }
 	int32 GetAmmo() const { return Ammo; }
 	ESPBrainState GetState() const { return State; }
@@ -58,6 +75,9 @@ public:
 private:
 	/** One think: spends ammo and cycles the state. Runs every ThinkInterval seconds while the actor is alive. */
 	void Think();
+
+	/** The soak's use timer (SimulateUse): counts a firing, which a correct pool reset makes impossible. */
+	void OnUseTimer();
 
 	UPROPERTY(VisibleInstanceOnly, Category = "SpawnPacer Demo")
 	float Health = 100.0f;
@@ -74,5 +94,9 @@ private:
 	/** The set-up loop's result, stored so the optimiser can't delete the loop. */
 	float WorkSink = 0.0f;
 
+	/** Plain members on purpose: the verifier must not see them, they are the soak's own instruments. */
+	int32 UseTimerFires = 0;
+
 	FTimerHandle ThinkTimer;
+	FTimerHandle UseTimer;
 };

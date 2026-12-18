@@ -65,6 +65,12 @@ void ASPWaveActor::BeginPlay()
 	NotifyReady();
 }
 
+void ASPWaveActor::OnPoolReleased_Implementation()
+{
+	PrepareForParking();          // the think timer, as the B3 pool does
+	Brain->ResetGameplayState();  // and what B3 deliberately leaves: health, ammo, state, think count (S8)
+}
+
 void ASPWaveActor::NotifyReady() const
 {
 	// Every configuration completes a wave through this one call (02 section 9). Null in worlds without the director.

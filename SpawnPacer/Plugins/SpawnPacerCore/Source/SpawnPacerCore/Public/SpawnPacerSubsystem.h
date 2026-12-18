@@ -8,6 +8,7 @@
 #include "SpawnCostModel.h"
 #include "SpawnPacerResetVerifier.h"
 #include "SpawnPacerScheduler.h"
+#include "SpawnPacerSettings.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Templates/SubclassOf.h"
 #include "SpawnPacerSubsystem.generated.h"
@@ -21,20 +22,6 @@ enum class ESpawnPacerPriority : uint8
 	Background,  // pre-warming (S7): never delays a gameplay request
 	Normal,
 	High
-};
-
-/** How a class's spawn is cut into jobs (02 section 2). Set per class with SetClassRule; the default is Whole. */
-UENUM(BlueprintType)
-enum class ESpawnPacerSplitMode : uint8
-{
-	Whole,       // one Spawn job: SpawnActor, everything in one go
-	Deferred,    // a Construct job (SpawnActor deferred: construction + native registration), then a Finish job
-	             // (FinishSpawning: construction script, initialisation, BeginPlay), possibly in a later frame
-	PerComponent // like Deferred, but the native non-root scene components are held back from the Construct job and
-	             // registered one per Register job (parent first), all before the Finish job (01b #3, #4). Limits:
-	             // native components only (a Blueprint's construction-script components are made inside Finish,
-	             // 01b #5); and AActor::PostRegisterAllComponents runs in the Construct job, before the held-back
-	             // components register, so a class that reads its parts there must stay Whole or Deferred
 };
 
 /** One spawn request. Moved into the subsystem by RequestSpawn. */
@@ -159,6 +146,10 @@ struct FSpawnPacerPool
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FSpawnPacerBatchCompleteDelegate, int32 /*BatchId*/);
 
+/** The Blueprint versions (S9): a batch completed; an actor requested from Blueprint has spawned (or been acquired). */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSpawnPacerBatchCompletedEvent, int32, BatchId);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FSpawnPacerActorSpawnedEvent, AActor*, Actor, int32, BatchId);
+
 /** After each verified acquire (S8): the actor and what the verifier found (empty: clean). */
 DECLARE_MULTICAST_DELEGATE_TwoParams(FSpawnPacerResetVerifiedDelegate, AActor& /*Actor*/, const TArray<FSpawnPacerLeak>& /*Leaks*/);
 
@@ -174,7 +165,8 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FSpawnPacerResetVerifiedDelegate, AActor& /
  * Requests made while it runs (a BeginPlay that spawns more) go to an incoming list that is merged at the start of the
  * next frame: the queue being worked on is never resized mid-frame (02 section 8).
  *
- * Game and PIE worlds only.
+ * Configured from USpawnPacerSettings when it starts; the sp.* console variables override the pacing, the budget and the
+ * verifier at any time (S9). Game and PIE worlds only.
  */
 UCLASS(MinimalAPI)
 class USpawnPacerSubsystem : public UWorldSubsystem
@@ -192,17 +184,27 @@ public:
 	 * requests is outstanding, so add its requests in the same frame it is created; an empty batch completes at the end
 	 * of the next SpawnPacer frame.
 	 */
+	UFUNCTION(BlueprintCallable, Category = "SpawnPacer")
 	UE_API int32 CreateBatch();
 
 	/** Queues a spawn. Returns false (and queues nothing) without a class. */
 	UE_API bool RequestSpawn(FSpawnPacerSpawnParams&& Params);
 
 	/**
+	 * Blueprint's RequestSpawn (S9): the actor is handed over through OnActorSpawned with its batch id, once it has
+	 * finished spawning (or been acquired from the pool). No Initialize step: a Blueprint sets it up in that event.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "SpawnPacer", meta = (DisplayName = "Request Spawn"))
+	UE_API bool RequestSpawnFromBlueprint(TSubclassOf<AActor> Class, const FTransform& Transform,
+		ESpawnPacerPriority Priority = ESpawnPacerPriority::Normal, int32 BatchId = -1);
+
+	/**
 	 * Queues the removal of an actor: a budgeted Destroy job (from S7, a pooled class is parked instead). An actor that
 	 * SpawnPacer has constructed but not finished is never finished: its own request becomes the release (it keeps its
 	 * place in its queue; Priority is not used then).
 	 */
-	UE_API bool RequestRelease(AActor* Actor, ESpawnPacerPriority Priority = ESpawnPacerPriority::Normal, int32 BatchId = INDEX_NONE);
+	UFUNCTION(BlueprintCallable, Category = "SpawnPacer")
+	UE_API bool RequestRelease(AActor* Actor, ESpawnPacerPriority Priority = ESpawnPacerPriority::Normal, int32 BatchId = -1);
 
 	/**
 	 * Cancels the batch's requests that haven't ended. Takes effect at a request's next stage: one that hasn't started
@@ -210,9 +212,11 @@ public:
 	 * a request whose last stage is already running (its BeginPlay cancels the batch) completes. The batch still
 	 * completes as usual.
 	 */
+	UFUNCTION(BlueprintCallable, Category = "SpawnPacer")
 	UE_API void CancelBatch(int32 BatchId);
 
-	/** How this class's spawns are cut into jobs, from its next request on (the settings of S9 feed this). */
+	/** How this class's spawns are cut into jobs, from its next request on (USpawnPacerSettings::ClassRules feed this). */
+	UFUNCTION(BlueprintCallable, Category = "SpawnPacer")
 	UE_API void SetClassRule(TSubclassOf<AActor> Class, ESpawnPacerSplitMode Mode);
 
 	/**
@@ -222,6 +226,7 @@ public:
 	 * An acquired actor is placed at the request's transform as a teleport: the request's collision handling applies to
 	 * fresh spawns only.
 	 */
+	UFUNCTION(BlueprintCallable, Category = "SpawnPacer")
 	UE_API void SetClassPoolCap(TSubclassOf<AActor> Class, int32 Cap);
 
 	/**
@@ -229,18 +234,21 @@ public:
 	 * (Background priority by default, so they never delay a gameplay request). Clamped to the room left in the pool
 	 * after the parked actors and the pre-warms already queued. Returns how many were queued (0 or more).
 	 */
-	UE_API int32 Prewarm(TSubclassOf<AActor> Class, int32 Count, ESpawnPacerPriority Priority = ESpawnPacerPriority::Background, int32 BatchId = INDEX_NONE);
+	UFUNCTION(BlueprintCallable, Category = "SpawnPacer")
+	UE_API int32 Prewarm(TSubclassOf<AActor> Class, int32 Count, ESpawnPacerPriority Priority = ESpawnPacerPriority::Background, int32 BatchId = -1);
 
 	/** Parked actors of this exact class. */
+	UFUNCTION(BlueprintPure, Category = "SpawnPacer")
 	UE_API int32 GetNumParked(TSubclassOf<AActor> Class) const;
 
 	/**
 	 * S8, the reset verifier (02 section 11): when on, every actor of a pooled class is snapshot once, right after it
 	 * first finished spawning, and compared with that snapshot after every acquire (before Initialize). Off by default:
-	 * it exports every property as text, fine for a soak, too slow for timing runs (sp.Pool.VerifyReset in S9).
+	 * it exports every property as text, fine for a soak, too slow for timing runs. The cvar sp.Pool.VerifyReset (0 or
+	 * 1) overrides this switch; its default, -1, leaves it to this call and the settings.
 	 */
 	void SetVerifyReset(bool bVerify) { bVerifyReset = bVerify; }
-	bool IsVerifyingReset() const { return bVerifyReset; }
+	UE_API bool IsVerifyingReset() const;
 
 	/** Property names of this class the verifier ignores: its per-spawn parameters (02 section 11). */
 	UE_API void SetClassVerifierIgnore(TSubclassOf<AActor> Class, const TSet<FName>& PropertyNames);
@@ -251,11 +259,20 @@ public:
 	/** Leaks found since the world began, by kind (ESpawnPacerLeakKind). */
 	int32 GetResetLeaks(ESpawnPacerLeakKind Kind) const { return ResetLeaks[static_cast<int32>(Kind)]; }
 
-	/** The per-frame budget in ms (default 2.0, 02 section 7). 0 means one job per frame. */
+	/** The per-frame budget in ms (USpawnPacerSettings::BudgetMs, default 2.0, 02 section 7). 0 means one job per frame. */
+	UFUNCTION(BlueprintCallable, Category = "SpawnPacer")
 	void SetBudgetMs(double InBudgetMs) { BudgetMs = FMath::Max(InBudgetMs, 0.0); }
-	double GetBudgetMs() const { return BudgetMs; }
+
+	/** The budget in effect: the cvar sp.BudgetMs if it is 0 or more, else the one set here (or by the settings). */
+	UFUNCTION(BlueprintPure, Category = "SpawnPacer")
+	UE_API double GetBudgetMs() const;
+
+	/** False while the cvar sp.Enabled is 0: every queued job then runs in the frame it reaches the head, unbudgeted
+	 *  (pass-through, for A/B and overhead tests). */
+	UE_API static bool IsPacingEnabled();
 
 	/** Requests not ended yet, queued or incoming. */
+	UFUNCTION(BlueprintPure, Category = "SpawnPacer")
 	UE_API int32 GetNumPending() const;
 
 	const FSpawnCostModel& GetCostModel() const { return CostModel; }
@@ -265,6 +282,14 @@ public:
 
 	/** Broadcast once per completed batch, at the end of the SpawnPacer frame it completed in. */
 	FSpawnPacerBatchCompleteDelegate OnBatchComplete;
+
+	/** The same event for Blueprint, broadcast right after OnBatchComplete. */
+	UPROPERTY(BlueprintAssignable, Category = "SpawnPacer")
+	FSpawnPacerBatchCompletedEvent OnBatchCompleted;
+
+	/** An actor requested with RequestSpawnFromBlueprint has spawned (or been acquired), with its request's batch id. */
+	UPROPERTY(BlueprintAssignable, Category = "SpawnPacer")
+	FSpawnPacerActorSpawnedEvent OnActorSpawned;
 
 protected:
 	//~ Begin UWorldSubsystem
@@ -321,6 +346,12 @@ private:
 
 	/** Adds one outstanding request to a batch (an unknown id is treated as no batch). */
 	void AddToBatch(int32 BatchId);
+
+	/** Applies USpawnPacerSettings: budget, K, verifier switch, class rules. Called once, from Initialize. */
+	void ApplySettings();
+
+	/** The sp.Debug on-screen line for this world. */
+	void ShowDebugLine() const;
 
 	/** Calls Visitor on every request that hasn't ended (queued and incoming). */
 	void ForEachOpenRequest(TFunctionRef<void(FSpawnPacerRequest&)> Visitor);

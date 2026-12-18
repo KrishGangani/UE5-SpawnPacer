@@ -7,6 +7,7 @@
 #include "SPBenchmarkSubsystem.generated.h"
 
 class ACameraActor;
+struct FSpawnPacerLeak;
 class ASPWaveActor;
 class USpawnPacerSubsystem;
 
@@ -33,6 +34,8 @@ class USpawnPacerSubsystem;
  *   -SPBudgetMs=MS    B2's time cap and SpawnPacer's budget: the same value for both (default 2.0)
  *   -SPBossSplit=M    SpawnPacer: the boss's split mode, Whole, Deferred or PerComponent (default PerComponent; the
  *                     split ablation of S6 compares them)
+ *   -SPDeviationK=K   SpawnPacer: K in the cost model's mean + K x deviation (default: the settings' value, 2; the K sweep
+ *                     of Phase 8 sets it)
  *   -SPWaveSize=N     actors per wave (default 0: no workload, a normal empty map)
  *   -SPWaves=N        wave cycles in the capture (default 3)
  *   -SPSeed=S         seed for the wave's class order and positions (default 1)
@@ -43,6 +46,11 @@ class USpawnPacerSubsystem;
  *   -SPGCAfter=SEC    seconds from the despawn request to the forced GC (default 2)
  *   -SPRunTag=NAME    run report file name and CSV metadata tag (default "run"; made a valid file name)
  *   -SPSpawnTimer     run the engine's spawnactortimer over the capture: per-class average spawn time in the log
+ *   -SPSoak=N         S8: instead of the wave script, the reset soak: pooled demo actors (10 per class, plus 10 leaky
+ *                     grunts) acquired, used and released until N acquires have been verified (SC5); then a soak report
+ *                     (Saved/SPRuns/<RunTag>_soak.csv) and exit. Not a timing run
+ *   -SPSeedLeak=K     S8 soak: the defect the leaky grunts seed (None, ActorProperty, ComponentProperty, ComponentSet,
+ *                     Attachment, Delegate, Tick; default None)
  *   -SPExit           quit when the run is finished (Game worlds only: in PIE it would close the editor);
  *                     a run whose settings are invalid quits at once with exit code 2
  */
@@ -90,11 +98,15 @@ private:
 		FString RunTag = TEXT("run");
 		bool bExitWhenDone = false;
 		bool bSpawnTimer = false;
+		double DeviationK = -1.0;   // < 0: the settings' value
+		int32 SoakAcquires = 0;
+		FString SeedLeak = TEXT("None");
 	};
 
 	enum class ERunPhase : uint8
 	{
 		Idle,      // no workload requested
+		Soak,      // S8: the reset soak instead of the wave script
 		WarmUp,
 		Capture,
 		Done
@@ -175,6 +187,30 @@ private:
 	TArray<FWaveRecord> WaveRecords;
 	int32 FramesSinceEnd = 0;
 	bool bPoolToFill = false;   // B3: fill the pool on the first warm-up frame
+
+	/** Times a wave or despawn request (the caller's side of a spawner, outside its RunFrame) and publishes it as CSV
+	 *  SPBench/RequestMs, so SC7's overhead can include it (Phase 8). */
+	void TimedRequest(TFunctionRef<void()> Request);
+
+	/** S8 soak (-SPSoak=N): pooled demo actors acquired, used, released, with the reset verifier on (SC5). */
+	void StartSoak(UWorld& InWorld);
+	void TickSoak();
+	void RequestSoakLives();
+	void HandleResetVerified(AActor& Actor, const TArray<FSpawnPacerLeak>& Leaks);
+	void WriteSoakReport() const;
+
+	/** One soak life: the actors are acquired, then used and released, then acquired again. */
+	enum class ESoakStep : uint8 { Prewarm, Use, Acquire };
+	ESoakStep SoakStep = ESoakStep::Prewarm;
+	TArray<TWeakObjectPtr<ASPWaveActor>> SoakLive;
+	/** Actors used at least once: from then on, every acquire of a leaky grunt tests its (seeded) reset. */
+	TSet<TObjectKey<AActor>> SoakUsed;
+	int32 SoakAcquired = 0;
+	int32 SoakVerified = 0;
+	int32 SoakInjected = 0;  // verified acquires of a used leaky grunt, in a run with a seeded defect
+	int32 SoakDetected = 0;  // of those, the ones where the seeded kind was found
+	int32 SoakLeakLogs = 0;
+	TMap<FString, int32> SoakLeaks;  // "<class>,<kind>" -> leaks found
 
 	/** The seeded wave: the same list is requested in every cycle and every configuration. */
 	UPROPERTY(Transient)

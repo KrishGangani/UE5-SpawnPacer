@@ -19,6 +19,8 @@ Rules (documented so every number can be reproduced):
       D   despawn window   from each SPBench/DespawnRequested frame, --despawn-window seconds (default 2.0 = 120)
       GC  GC frames        each SPBench/GCForced frame and the --gc-frames - 1 frames after it (default 3 in all)
       PRE pre-wave         the --pre-window seconds before each WaveRequested frame (default 1.0 = 60)
+    With --realtime (an uncapped run, real frame deltas) a window is a time instead: from its start, as many frames as
+    it takes for their FrameTime to add up to the window's seconds (frames_for_seconds).
     Each window type pools its frames over all waves. A window is clipped at the end of the capture, and the frames
     it actually holds are reported, so a short window can't pass unnoticed.
   * FrameTime is one row late. The engine computes it at the START of a frame, as the time since the previous frame's
@@ -59,6 +61,12 @@ DEFAULT_COLUMNS = (
     "SpawnPacer/ReleaseMs",
     "Exclusive/GameThread/ActorSpawning",
     "Exclusive/GameThread/ActorDestroying",
+    # Stage A: jobs per frame, the cost of making the requests (SC7), and memory (SC6, stability); absent columns are
+    # skipped, so older captures still analyse.
+    "SpawnPacer/Jobs",
+    "SPBench/RequestMs",
+    "PhysicalUsedMB",
+    "LLM/Total",
 )
 
 FRAME_TIME_LAG = 1   # rows: FrameTime of frame N is written in row N + 1 (module docstring)
@@ -159,18 +167,37 @@ def event_frames(events: list[list[str]], name: str) -> list[int]:
     return [i for i, frame in enumerate(events) if target in frame]
 
 
-def window_rows(data: list[list[str]], starts: list[int], length: int, before: bool = False,
+def window_rows(data: list[list[str]], starts: list[int], length: int | list[int], before: bool = False,
                 offset: int = 0) -> list[list[str]]:
     """The frames of every window, pooled. A window starts at each start (or ends just before it if before=True);
-    offset shifts every window by that many rows (FRAME_TIME_LAG for FrameTime)."""
+    offset shifts every window by that many rows (FRAME_TIME_LAG for FrameTime). length is one frame count for every
+    window, or one per start (real-time windows)."""
+    lengths = length if isinstance(length, list) else [length] * len(starts)
     rows: list[list[str]] = []
-    for start in starts:
+    for start, length in zip(starts, lengths):
         first, last = (start - length, start) if before else (start, start + length)
         rows.extend(data[max(0, first + offset):min(len(data), last + offset)])
     return rows
 
 
-def summarize_window(header: list[str], data: list[list[str]], starts: list[int], length: int,
+def frames_for_seconds(header: list[str], data: list[list[str]], starts: list[int], seconds: float,
+                       before: bool = False) -> list[int]:
+    """Real-time windows: per start, the number of frames whose FrameTime (one row late) adds up to seconds."""
+    index = header.index("FrameTime")
+    counts = []
+    for start in starts:
+        total, count = 0.0, 0
+        while total < seconds * 1000.0:
+            frame = start - 1 - count if before else start + count
+            if frame < 0 or frame + FRAME_TIME_LAG >= len(data):
+                break
+            total += cell_value(data[frame + FRAME_TIME_LAG], index)
+            count += 1
+        counts.append(count)
+    return counts
+
+
+def summarize_window(header: list[str], data: list[list[str]], starts: list[int], length: int | list[int],
                      columns: tuple[str, ...], before: bool = False, budget_ms: float = 2.0) -> dict:
     """Statistics of each column over a window type's frames, plus the hitch counts on FrameTime (read one row later)."""
     rows = window_rows(data, starts, length, before)
@@ -218,7 +245,7 @@ def wave_latencies(events: list[list[str]]) -> list[int | None]:
 
 
 def analyse(path: str, columns: tuple[str, ...], fps: float = 60.0, wave_window: float = 4.0,
-            despawn_window: float = 2.0, gc_frames: int = 3, pre_window: float = 1.0) -> dict:
+            despawn_window: float = 2.0, gc_frames: int = 3, pre_window: float = 1.0, realtime: bool = False) -> dict:
     header, data, metadata, finalised = load_capture(path)
     events = events_per_frame(header, data)
     event_counts: dict[str, int] = {}
@@ -231,11 +258,14 @@ def analyse(path: str, columns: tuple[str, ...], fps: float = 60.0, wave_window:
     despawns = event_frames(events, "DespawnRequested")
     gcs = event_frames(events, "GCForced")
     budget_ms = float(metadata.get("spbudgetms", 2.0) or 2.0)
+    def frames(starts: list[int], seconds: float, before: bool = False) -> int | list[int]:
+        return frames_for_seconds(header, data, starts, seconds, before) if realtime else round(seconds * fps)
+
     windows = {
-        "W": summarize_window(header, data, waves, round(wave_window * fps), columns, budget_ms=budget_ms),
-        "D": summarize_window(header, data, despawns, round(despawn_window * fps), columns, budget_ms=budget_ms),
+        "W": summarize_window(header, data, waves, frames(waves, wave_window), columns, budget_ms=budget_ms),
+        "D": summarize_window(header, data, despawns, frames(despawns, despawn_window), columns, budget_ms=budget_ms),
         "GC": summarize_window(header, data, gcs, gc_frames, columns),
-        "PRE": summarize_window(header, data, waves, round(pre_window * fps), columns, before=True),
+        "PRE": summarize_window(header, data, waves, frames(waves, pre_window, True), columns, before=True),
     }
     return {"file": os.path.basename(path), "frames": len(data), "finalised": finalised, "metadata": metadata,
             "events": event_counts, "waves": len(waves), "wave_latency_frames": wave_latencies(events),
@@ -281,6 +311,9 @@ def selftest() -> None:
              enumerate(zip(times, [0, 0, 3.0, 2.5, 1.0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0, 0, 0, 0, 0]))]
     active = summarize_window(paced_header, paced, [2], 3, ("FrameTime",))["active_work"]["SpawnPacer/WorkMs"]
     assert active["over_budget"] == 2 and active["forced"] == 1 and active["over_budget_unforced"] == 1   # 3.0 forced
+    # Real-time windows: FrameTime one row late; from frame 2, 40 + 20 = 60 ms reach 0.05 s in two frames.
+    assert frames_for_seconds(header, data, [2], 0.05) == [2]
+    assert frames_for_seconds(header, data, [2], 0.012, before=True) == [2]   # frames 1, 0 (4 + 5 ms), clipped at 0
     print("selftest: OK (percentiles, summary, event parsing, windows, FrameTime lag, hitch counts, active work, forced frames and latency match hand-worked values)")
 
 

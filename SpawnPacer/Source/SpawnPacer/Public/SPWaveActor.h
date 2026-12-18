@@ -41,8 +41,9 @@ public:
 	/** A pool is parking this actor: stop what would otherwise keep running while it waits. */
 	void PrepareForParking();
 
-	//~ Begin ISpawnPacerPoolable (SpawnPacer's pool, SPP): the same two callbacks the B3 pool calls itself
-	virtual void OnPoolReleased_Implementation() override { PrepareForParking(); }
+	//~ Begin ISpawnPacerPoolable (SpawnPacer's pool, SPP): the two callbacks the B3 pool calls itself, plus (on release)
+	//~ the gameplay-state reset B3 leaves out on purpose (S8: the verifier checks it)
+	virtual void OnPoolReleased_Implementation() override;
 	virtual void OnPoolAcquired_Implementation() override
 	{
 		PrepareForReuse();

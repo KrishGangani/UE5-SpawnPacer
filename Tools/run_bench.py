@@ -54,6 +54,12 @@ STARTUP_MARGIN_SECONDS = 240.0  # engine start, warm caches and shutdown (a firs
 
 COMMON_ARGS = ("-windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 "
                "-deterministic -FPS=60 -novsync -SPExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd")
+# --realtime: the uncapped confirmation run of 01 section 7, with real frame deltas instead of the fixed step.
+FIXED_STEP_ARGS = "-deterministic -FPS=60 "
+# --insights: a traced run for an Unreal Insights drill-down, never a headline number (tracing and named events cost
+# time). -trace= and -tracefile= are parsed in TraceAuxiliary.cpp, -statnamedevents in LaunchEngineLoop.cpp (verified
+# for UE5-UpdateBudget, 08 section 7). The trace goes next to the capture in Raw.
+NO_TRACE_ARG = "-traceautostart=0"
 
 # Extra command-line arguments per configuration (02_System_Architecture.md section 9). Each configuration is added in
 # the step that implements it: B1-B3 in S3, SPS in S5, SPP in S7.
@@ -75,10 +81,25 @@ CONFIGS = {
     "SPSBossWhole1ms": "-SPConfig=SPS -SPBudgetMs=1.0 -SPBossSplit=Whole",
     # SpawnPacer, pool path (S7): pre-warmed during the warm-up, acquired at the wave, parked at the despawn.
     "SPP": "-SPConfig=SPP -SPBudgetMs=2.0",
+    # Stage A, budget sweep (01 section 7): B2, SPS and SPP at 1 and 4 ms (2 ms is B2, SPS, SPP above; SPS1ms above).
+    "B2_1ms": "-SPConfig=B2 -SPBudgetMs=1.0",
+    "B2_4ms": "-SPConfig=B2 -SPBudgetMs=4.0",
+    "SPS4ms": "-SPConfig=SPS -SPBudgetMs=4.0",
+    "SPP1ms": "-SPConfig=SPP -SPBudgetMs=1.0",
+    "SPP4ms": "-SPConfig=SPP -SPBudgetMs=4.0",
+    # Stage A, K sweep (09 S5): the deviation multiplier of the prediction mean + K x deviation; SPS itself is K = 2.
+    "SPSK0": "-SPConfig=SPS -SPBudgetMs=2.0 -SPDeviationK=0",
+    "SPSK1": "-SPConfig=SPS -SPBudgetMs=2.0 -SPDeviationK=1",
+    "SPSK4": "-SPConfig=SPS -SPBudgetMs=2.0 -SPDeviationK=4",
+    # Stage A, overhead (SC7): a budget no wave reaches, so every job runs in the request frame, as in B0; and the
+    # pass-through switch (sp.Enabled 0, set through the engine's -ini: override, recorded as SPPacing in the capture).
+    "SPS1000ms": "-SPConfig=SPS -SPBudgetMs=1000",
+    "SPSOff": "-SPConfig=SPS -SPBudgetMs=2.0 -ini:Engine:[ConsoleVariables]:sp.Enabled=0",
 }
 
 SUMMARY_WINDOWS = ("W", "D", "GC", "PRE")
-PACER_CONFIGS = ("SPS", "SPSBossDeferred", "SPSBossWhole", "SPS1ms", "SPSBossDeferred1ms", "SPSBossWhole1ms", "SPP")
+PACER_CONFIGS = ("SPS", "SPSBossDeferred", "SPSBossWhole", "SPS1ms", "SPSBossDeferred1ms", "SPSBossWhole1ms", "SPP",
+                 "SPS4ms", "SPP1ms", "SPP4ms", "SPSK0", "SPSK1", "SPSK4", "SPS1000ms", "SPSOff")
 
 
 def work_column(config: str) -> str:
@@ -135,6 +156,7 @@ def analysis_windows(args) -> dict:
         "despawn_window": min(2.0, args.gc_after),
         "gc_frames": gc_frames,
         "pre_window": max(0.0, min(1.0, args.cycle - args.life - args.gc_after - gc_frames / 60.0)),
+        "realtime": bool(getattr(args, "realtime", False)),   # windows in seconds of FrameTime instead of frames
     }
 
 
@@ -163,7 +185,11 @@ def launch(name: str, config: str, work: int | None, args) -> tuple[str, int | N
     if work is not None:
         sp_args += f" -SPWork={work}"
     # One string, so -ExecCmds="..." and similar reach Unreal exactly as written.
-    command = f'"{EXE}" {COMMON_ARGS} {sp_args} {CONFIGS[config]} {args.extra}'.strip()
+    common = COMMON_ARGS.replace(FIXED_STEP_ARGS, "") if args.realtime else COMMON_ARGS
+    if args.insights:
+        trace_file = os.path.join(RAW_DIR, name + ".utrace")
+        common = common.replace(NO_TRACE_ARG, f'-trace=cpu,frame,bookmark -tracefile="{trace_file}" -statnamedevents')
+    command = f'"{EXE}" {common} {sp_args} {CONFIGS[config]} {args.extra}'.strip()
     if args.dry_run:
         print("DRY:", command)
         return command, 0, time.time(), 0.0
@@ -327,6 +353,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--cooldown", type=float, default=5.0)
     parser.add_argument("--label", default="")
     parser.add_argument("--no-prime", action="store_true")
+    parser.add_argument("--realtime", action="store_true",
+                        help="no fixed step (drop -deterministic -FPS=60): real frame deltas, for the uncapped confirmation run")
+    parser.add_argument("--insights", action="store_true",
+                        help="trace every run to Raw/<run>.utrace with named events on (a drill-down, not evidence)")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--resummarize", metavar="BATCH",
                         help="rebuild BATCH's summary from its manifest and raw CSVs with the current analysis (no runs; "
