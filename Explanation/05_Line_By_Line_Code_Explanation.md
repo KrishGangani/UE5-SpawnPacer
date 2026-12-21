@@ -17,6 +17,8 @@
 | K | S9, Stage A (settings, cvars, Blueprint) | `SpawnPacerSettings.h`; `SpawnPacerCore.Build.cs`; settings, cvars, pass-through, Blueprint API and debug line in `SpawnPacerSubsystem` |
 | L | Phase 7 and 8 tools, Stage A | `Tests\SpawnPacerTestWorld.h`, `Tests\SpawnPacerVerifierTests.cpp`, `Tests\SpawnPacerSurfaceTests.cpp`, `Tests\SpawnPacerEdgeCaseTests.cpp`, test-type additions; `TimedRequest` and metadata in the director; `Tools\run_bench.py`, `csv_stats.py`, `sc_report.py` additions |
 | M | Phase 8–10 tools and the Phase 9 fix, Stage A | `Tools\insights_export.py`, `Tools\make_charts.py`; the snapshot-lifetime fix is in I2 and its test in L2 |
+| N | Showcase (Stage B, media only) | `SPShowcaseDirector.h` / `.cpp` |
+| S | Showcase media pipeline (Stage B, media only) | `Tools\fetch_assets.py`, `annotate.py`, `fiverr_kit.py`, `Tools\showcase\*`, the `-MapsToCook` line of `Tools\package.bat` |
 
 ---
 
@@ -938,3 +940,223 @@ Copied from UE5-UpdateBudget's tool of the same name; only the batch lookup (inl
 | `scaling` | Max frame time (log y: B0 grows to hundreds of ms while the paced configs stay near 6–10 ms) and latency (linear y from 0: B0's and SPP's latencies are 0 or close to it, which a log axis couldn't show) against wave size on a log x axis |
 | `main()` | `--main`, `--budget`, `--sizes 100=…,500=…` (a batch or `latest:<label>`); writes `Media\main_matrix.png`, `budget_sweep.png`, `wave_size_scaling.png` |
 
+
+---
+
+## Part N · The Showcase director (game module, media only, 2026-12-21)
+
+### N1. `SPShowcaseDirector.h` / `.cpp`: waves of dressed benchmark actors in the Showcase map
+
+The Showcase map (Part S) is a dressed scene for screenshots and videos: a cove at sunset with ships, a pier and a beach. This actor brings **the benchmark's own actor classes** (`ASPCrate`, `ASPGrunt`, `ASPBoss`, unchanged, with their brain, timers and `BeginPlay` work) onto that beach **through `USpawnPacerSubsystem`**, with cargo props on their mesh components instead of cubes. Nothing in the benchmark path places or references it: the bench world has no authored map, and `USPBenchmarkSubsystem` runs only with `-SPConfig=`.
+
+**The header**
+
+| Line(s) | What, why, and what breaks if it changes |
+|---|---|
+| `UENUM(BlueprintType) enum class ESPShowcaseMode : uint8 { Burst, Paced, Pooled }` | The three ways a wave can enter. `Burst` is `sp.Enabled 0` (pass-through: every job runs in the frame it is requested, the "before"); `Paced` is the spawn path under the budget; `Pooled` adds the pool. **Every mode goes through the same subsystem**, so the three are compared like for like, the way the overhead batch compared pass-through with B0 (README SC7: 1.00 × B0's work). `UENUM` so the property shows as a drop-down and can be set by name from the scene script; `uint8` is what `BlueprintType` enums must be |
+| `USTRUCT(BlueprintType) struct FSPShowcasePart { Mesh, Transform, Materials }` | One mesh component's prop: which static mesh, where it sits relative to the actor, and an optional material per slot. `BlueprintType` (with `BlueprintReadWrite` members) is what lets the editor Python script build the struct (`unreal.SPShowcasePart()`): Python sees the same reflected types Blueprint does |
+| `TObjectPtr<UStaticMesh> Mesh;`, `TArray<TObjectPtr<UMaterialInterface>> Materials;` | **Hard references, on purpose:** cooking the map then cooks every prop and material with it. A soft reference would need its own load and would not be cooked unless listed. `TObjectPtr` is the UE5 member pointer type for `UPROPERTY`s |
+| `USTRUCT(BlueprintType) struct FSPShowcaseLook { ActorClass, Parts, Radius = 80, Weight = 1 }` | One way to dress one benchmark class. `Parts[0]` dresses the root mesh, the rest dress the child meshes in name order. `Radius` (cm) is the ground room the dressed actor needs; `Weight` is how often the look is chosen. The member is called `ActorClass`, not `Class`: `class` is a Python keyword, and the scene script sets this property by name |
+| `TSubclassOf<ASPWaveActor> ActorClass;` | Only the benchmark's actor family can be chosen. The editor's class picker and the Python setter both refuse anything else |
+| `meta = (ClampMin = "1")` on `Radius`, `"0"` on `Weight` and the counts | The editor refuses values the layout can't use (a zero radius would let two actors share a place) |
+| `UCLASS() class ASPShowcaseDirector : public AActor` | **A placed actor, not a subsystem.** The area, the looks and the timing belong to one hand-dressed map and are saved with it. A world subsystem would exist in every world, the bench world included, and would need its own rule for "not here". No `Blueprintable`: nothing derives from it |
+| `struct FSpot { FTransform Transform; int32 Look; }` (private, plain) | One place of the layout. Not a `USTRUCT`: nothing reflects, saves or collects it |
+| `UPROPERTY(EditAnywhere, Category = "Showcase") TArray<FSPShowcaseLook> Looks;` | `EditAnywhere`: set per placed instance (the scene script writes it) and visible in the Details panel. Not `BlueprintReadWrite`: no Blueprint reads the director |
+| `int32 WaveSize = 400;` | Actors per wave. **400, not the benchmark's 500:** a dressed actor needs 0.9 to 2.5 m of sand, and 400 of them fill the beach between the cliffs; the status line and every caption say which number is on screen. `int32` like every count in this project |
+| `FVector2D AreaHalfSize`, `TArray<FVector> KeepOuts`, `FVector2D LandingPoint`, `int32 Seed` | The rectangle the wave may use (in the actor's **local** XY, so a tilted director puts the wave on the sloping beach), circles to keep free (x, y, radius: the pier's foot), the point the wave spreads out from, and the layout seed (same seed, same places and looks in every render, so a re-render matches the last one) |
+| `StartMode`, `WavesPerMode = 0`, `WarmupWaves = 0` | The mode plan. `WavesPerMode 0` keeps `StartMode` for ever (stills and single shots); N > 0 runs N waves as Burst, N as Paced, then Pooled (the gameplay recording). `WarmupWaves` are extra Burst waves in front |
+| `FirstWaveSeconds = 2`, `CycleSeconds = 10`, `LifeSeconds = 6`, `bHold`, `PopSeconds = 0.3` | The timeline in world seconds, and the short grow-in of a new actor. `bHold` keeps one wave on the beach for stills. All of them can be overridden on the command line (below) |
+| `UPROPERTY(Transient) TObjectPtr<USpawnPacerSubsystem> Pacer;` | The subsystem, looked up once in `BeginPlay`. `UPROPERTY` so the reference is visible to the garbage collector; `Transient` keeps it out of the saved map |
+| `TArray<TWeakObjectPtr<AActor>> Live;` | The current wave's actors. **Weak**, not `TObjectPtr`: the director doesn't own them, SpawnPacer and the world do. A weak pointer turns null when an actor is destroyed, so a release request is never sent for a dead actor (06 §25) |
+| `TArray<TPair<TWeakObjectPtr<AActor>, double>> Growing;` | Actors still growing to full size, with the world time they arrived |
+| `bEntering`, `bEntryTail`, `EntryStartSeconds`, `EntryMs`, `EntryWorstFrameMs`, `EntryFrames` | Real-time numbers of the wave that is entering, for the log and the on-screen line only. They are **never reported as results** |
+| `FDelegateHandle BatchCompleteHandle;` | Identifies this actor's binding to `OnBatchComplete`, so `EndPlay` can remove exactly that binding |
+
+**The source**
+
+| Line(s) | What, why, and what breaks if it changes |
+|---|---|
+| `DEFINE_LOG_CATEGORY_STATIC(LogSPShowcase, Log, All);` | A log category private to this file. The capture script filters on the lines it writes |
+| `namespace SPShowcase { constexpr int32 AttemptsPerActor = 30; constexpr double PopStartScale = 0.35; ModeName(...) }` | File-local constants and one helper, in a namespace so they can't clash with another file in a unity build. 30 tries per wanted point is the usual stopping rule of dart throwing |
+| `PrimaryActorTick.bCanEverTick = true;` | The director ticks: its timeline compares the world time each frame, and new actors grow for 0.3 s. Both are a few comparisons per frame. A timer was not used because the entry measurement must see **every** frame while a wave enters |
+| `RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));` | Gives the actor a transform. The scene script pitches it by −3° so the layout lies on the sloping sand |
+| `BeginPlay`: `FParse::Value(FCommandLine::Get(), TEXT("SPShowcaseMode="), ModeText)` … `FParse::Param(CommandLine, TEXT("SPShowcaseHold"))` | Optional command-line overrides, the pattern the benchmark director uses for `-SPConfig=` and its other switches. `FParse::Value` leaves the variable unchanged when the switch is absent, so the map's saved values are the defaults. `FParse::Param` is for a switch without a value |
+| `Pacer = GetWorld()->GetSubsystem<USpawnPacerSubsystem>(); if (!Pacer) return;` | A world subsystem exists only in game worlds (and PIE). In any other world the director does nothing |
+| `Pacer->SetClassRule(ASPGrunt::StaticClass(), ESpawnPacerSplitMode::Deferred);`, `… ASPBoss … PerComponent` | The benchmark's own split rules for SPS (05 F and G): a grunt's `BeginPlay` work may land in a later frame than its registration; a boss's 23 child parts register one per job. With `Whole` a boss would be one large job: the heaviest single item of the wave |
+| `BatchCompleteHandle = Pacer->OnBatchComplete.AddUObject(this, &ASPShowcaseDirector::HandleBatchComplete);` | The native multicast delegate (06 §24). `AddUObject` holds the director weakly, and `EndPlay` removes the binding with the handle |
+| `BuildLayout`: the `TotalWeight` loop and the early `return` | A look without a class or without parts has weight 0. With nothing usable the layout stays empty and `Tick` does nothing |
+| `FRandomStream Random(Seed);` | A seeded generator: the same layout every run. `FMath::Rand` would differ per run |
+| `MaxAttempts = WaveSize * AttemptsPerActor`, and **every** attempt is used | Dart throwing: random candidates, rejected if too close. The loop does not stop at `WaveSize` points: it fills the whole rectangle, and the nearest `WaveSize` are kept afterwards. Stopping early gave a thin, even scatter over the whole rectangle; filling first gives a dense fan round the landing point |
+| The look is picked **before** the place (`Pick = FRand() * TotalWeight`, then the weighted walk) | A look's radius decides what "too close" means for this candidate, so it has to be known first |
+| `for (const FVector& KeepOut : KeepOuts)` with `DistSquared < Square(KeepOut.Z + Candidate.Radius)` | Keep-out circles: `Z` holds the radius. Squared distances: no square root per test |
+| `for (… bFree && Index < Points.Num() …) bFree = DistSquared(…) >= Square(Points[Index].Radius + Candidate.Radius);` | Two actors are at least the sum of their radii apart. **A plain loop over the points so far, no grid:** 12,000 candidates, each tested against the points placed so far (several hundred), is a few million distance tests, once per run. A grid would be more code for nothing that shows |
+| `Points.Sort(… DistSquared(A.Position, LandingPoint) < …); Points.SetNum(Min(Num, WaveSize));` | **Request order = arrival order.** SpawnPacer keeps requests in order (02 §6), so a paced wave visibly spreads out from the landing point. `-SPShowcaseCount=150` therefore gives the nearest 150: the "wave front" stills |
+| `ClassRoot = Looks[…].ActorClass.GetDefaultObject()->GetRootComponent(); ClassScale = ClassRoot->GetRelativeScale3D();` and `FVector::OneVector / ClassScale` as the request's scale | A spawn **multiplies** the request's scale with the class's own root scale (`Actor.cpp:4312-4321`), and the pool places a reused actor the same way (the placement bug the soak found, 09). The benchmark classes scale their root (a crate 0.5, a boss (1, 1, 2)) for the cubes; the props are modelled at full size, so the request asks for the inverse and the actor ends at scale 1 |
+| `const FTransform Local(FRotator(0, FRandRange(0, 360), 0), FVector(Point.Position, 0), …); Spots.Add({ Local * Area, … });` | Local place and a random yaw, moved into the world by the director's transform (`A * B` applies A first) |
+| `ModeOfCycle`: `Step = Max(0, Cycle - WarmupWaves) / WavesPerMode` | Integer division picks the mode: step 0 Burst (the warm-up waves too), 1 Paced, 2 and more Pooled. **The modes never wrap round to Burst:** once actors are parked, an acquire is served from the pool whatever the cap says, so a later "Burst" wave would not be a burst of spawns |
+| `ApplyMode`: `Enabled->Set(Mode == Burst ? 0 : 1, ECVF_SetByCode)` | The same switch the benchmark's overhead configuration uses. `SetByCode` outranks an `-ini` value the run started with (06 §36); a console command would still win over it |
+| `ApplyMode`, the Pooled branch: `SetClassPoolCap(Class, Count)` per class, `Prewarm` only `if (Live.IsEmpty())`, `bPoolsSetUp` | Room for each class's share of the wave. When the wave on the beach will be parked anyway (the recording switches to Pooled just before a release), a prewarm would spawn a second set of actors for nothing. Once only: the caps don't change |
+| `Tick`, the block under `if (bEntering \|\| bEntryTail)` | **Real time, not world time:** a hitch is a long real frame, and world time is clamped and can be fixed-step. `FApp::GetDeltaTime()` in this frame is the length of the frame **before** it, so the frame a wave completed in is seen one tick later: `bEntryTail` keeps the measurement open for that one tick. Without it a burst's long frame, which is also its only frame, would be missed |
+| `InCycle = Now - (FirstWaveSeconds + Cycle * CycleSeconds)` and the three branches | The timeline: request at the cycle's start; release `LifeSeconds` later (never with `bHold`); the next cycle when `CycleSeconds` have passed **and** the release batch has completed (`ReleaseBatch == INDEX_NONE`), so two waves never overlap even if a release is slow |
+| The `Growing` loop: `SetActorScale3D(InterpEaseOut(PopStartScale, 1, Alpha, 2))`, backwards with `RemoveAtSwap` | A new actor grows from 35 % to full size in `PopSeconds`. Presentation only: it makes each arrival readable on camera. Iterating backwards lets `RemoveAtSwap` (O(1), order not kept) remove the current entry safely |
+| `RequestWave`: `if (ModeOfCycle(Cycle) != Mode) ApplyMode(…)` | The mode changes just before the first request of a wave, on an empty beach |
+| `WaveBatch = Pacer->CreateBatch();` and `Params.BatchId = WaveBatch;` | One batch per wave: `OnBatchComplete` then says when the whole wave is in |
+| `Params.CollisionHandling = AlwaysSpawn;` | As the benchmark: the actors have no collision worth testing, and a spawn that is adjusted or refused would change the layout |
+| `Params.Initialize = [WeakThis, LookIndex](AActor& Actor) { … Self->Dress(Actor, Self->Looks[LookIndex]); };` | **Where the props are put on.** `Initialize` runs before `BeginPlay` on a fresh spawn and after `OnPoolAcquired` on a reuse (05 H), so a dressed actor is never seen with the wrong mesh. The lambda captures a **weak** pointer to the director and an index, not `this` and not a reference: the request can outlive the director (level change), and the `Looks` array could be reallocated |
+| `Params.OnSpawned = [WeakThis](AActor& Actor) { Self->Live.Add(&Actor); … Growing.Emplace(&Actor, Now); };` | Called when the actor has begun play: it joins the wave's list and starts growing |
+| `Pacer->RequestSpawn(MoveTemp(Params));` | The parameter block holds two `TFunction`s; moving it avoids copying them |
+| `RequestRelease`: `if (ModeOfCycle(Cycle + 1) == Pooled && Mode != Burst) ApplyMode(Pooled);` | The **next** wave's mode decides what this release does: before the first Pooled wave, the wave on the beach is parked instead of destroyed, so the pool is filled by reuse and not by a second round of spawns. Not from Burst: with `sp.Enabled 0` a release runs at once anyway |
+| `Pacer->CancelBatch(WaveBatch);` | What hasn't arrived yet never will (a release during a slow entry) |
+| `Pacer->RequestRelease(Actor.Get(), Normal, ReleaseBatch);` | One release per live actor, in one batch. `RequestRelease` refuses a null or already released actor, so a dead weak pointer needs no check here |
+| `HandleBatchComplete`: the wave branch | Ends the entry measurement (`bEntryTail = true`, `EntryMs` from `FPlatformTime::Seconds`) |
+| `HandleBatchComplete`: the release branch, `GEngine->ForceGarbageCollection(true);` | One full collection once the wave has left, as the benchmark director forces one per cycle (05 B): the destroyed actors are freed at a known moment on an empty beach, not whenever the engine's own timer fires (possibly while the next wave enters). `ForceGarbageCollection` only **asks** (it sets `TimeSinceLastPendingKillPurge` past the interval and `bFullPurgeTriggered`, `UnrealEngine.cpp:2136-2139`): the collection runs at the engine's next collection point, outside this delegate call |
+| `Dress`: `TInlineComponentArray<UStaticMeshComponent*> Meshes(&Actor);` then `Meshes.Sort(…)` root first, then `GetFName().LexicalLess` | The actor's mesh components in a **defined** order: the root, then `Part00`, `Part01`, … (the names `ASPWaveActor::BuildBody` gives them). The engine's component order is not promised, and a look's parts must land on the same components every time. `LexicalLess` compares the text; the default `FName` comparison is by index and is not alphabetical |
+| `if (!Look.Parts.IsValidIndex(Index)) { Mesh->SetStaticMesh(nullptr); continue; }` | A class with more mesh components than the look has parts shows nothing on the extra ones (they still exist and still register: the spawn cost is the benchmark class's own) |
+| `Mesh->SetStaticMesh(Part.Mesh); Mesh->EmptyOverrideMaterials();` then `SetMaterial(Slot, …)` per non-null entry | `EmptyOverrideMaterials` first: a reused actor may have worn another look whose overrides would otherwise stay on |
+| `Mesh->SetCastShadow(true);` | The benchmark's cubes cast no shadow (render cost outside the measurement); the cargo should |
+| `if (Index > 0) Mesh->SetRelativeTransform(Part.Transform);` | The root sits at the spawn point; only the children are moved |
+| `ShowStatusLine`: `static const IConsoleVariable* Debug = …FindConsoleVariable(TEXT("sp.Debug"));`, `AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::White, Line)` | One line under SpawnPacer's own `sp.Debug` line: wave, mode, actors, and the last wave's entry frames and worst frame. The cvar is looked up once (`static`). Keyed by the actor's id so the line is replaced, not stacked (06 §39). Illustrative numbers, labelled as such in every video |
+
+**Weaknesses.**
+- The layout runs on the game thread in `BeginPlay` (a few million distance tests for 400 actors, once). Fine for one showcase map, not for a streamed world.
+- `Dress` depends on the benchmark classes' component names sorting in creation order; a class that named its parts differently would be dressed in a different order.
+- The entry numbers on the status line include the renderer's reaction to 400 new shadow casters. They show the hitch; they are not a measurement of SpawnPacer.
+- The grow-in changes each new actor's scale for 0.3 s, which is extra transform work the benchmark doesn't have.
+
+---
+
+## Part S · The Showcase media pipeline (`Tools\fetch_assets.py`, `Tools\annotate.py`, `Tools\fiverr_kit.py`, `Tools\showcase\*`; Stage B, 2026-12-21)
+
+**Media only.** Nothing here produces or changes a result: the plugin, the bench world, the bench configs and the bench package (`Build\`) are untouched, and every number in the media is copied from a bench batch. The pipeline exists so the screenshots and videos can be rebuilt from git: the art is downloaded and checked against pinned hashes, and the map, materials, cameras and presets are written by scripts. The generated content (`Content\Showcase\`), the art (`ArtSource\`) and the Showcase package (`Build_Showcase\`) are git-ignored.
+
+`fetch_assets.py` → `make_water_normal.py` → `ue_import_assets.py` → `ue_build_scene.py` → `ue_build_sequences.py` → `run_mrq.py` / `render_shots.py` → `package_showcase.bat` → `capture_gameplay.py` → `make_videos.py` (`cards`, `retime`, `gameplay`, `cinematic`) → `make_stills.py` → `make_architecture.py` → `fiverr_kit.py`
+
+**Decisions recorded here** (the "why" of the scene):
+- **Theme: "Smugglers' Cove".** A beach between two headlands at sunset, two ships at anchor, a pier, and cargo coming ashore. SpawnPacer is about *content entry*, so the picture is content entering: every stack of crates, barrels and lanterns on the sand is one wave actor that arrived through the subsystem. A different place and a different light from UE5-UpdateBudget's blue-hour lake.
+- **The benchmark's classes, dressed.** `ASPCrate` (3 mesh components), `ASPGrunt` (6) and `ASPBoss` (24) are spawned unchanged, with their brain, timers and `BeginPlay` work; the director (Part N) only puts props on their mesh components. A boss is a cargo stack of exactly 24 props, so its per-component split is visible: the stack builds up from the ground one part per job.
+- **No drones, no characters.** The benchmark's drones circle in phase, which reads as a glitch on camera. Mannequins would add skeletal animation, a cost this project doesn't pace, and the scene would show two systems at once.
+- **400 actors per wave, not the benchmark's 500.** That is what the beach holds without cargo standing in the water. Every caption that carries a bench number says the number is from the bench map.
+- **The "before" is the same subsystem with pacing off** (`sp.Enabled 0`), not the baseline spawner: the benchmark showed pass-through does 1.00 × B0's work (README SC7), and one code path keeps the dressing identical in all three modes.
+- **The bench path is not touched.** Lumen is turned on by the Showcase map's own post-process volume; mesh distance fields only per process and for the Showcase cook (06 §47). The editor plugins the scripts need are switched on per process and are not in the `.uproject`.
+
+### S1. `Tools\fetch_assets.py`, `Tools\assets_manifest.json`, `Tools\assets_lock.json`, `CREDITS.md`
+
+`fetch_assets.py` is the portfolio's shared tool, copied unchanged from UE5-UpdateBudget (never referenced across projects).
+
+| Part | Why |
+|---|---|
+| `assets_manifest.json`: 23 entries (1 HDRI at 8k, 19 glTF models at 2k, 1 texture set at 4k, 2 audio files by URL) | Written by hand; one entry per asset actually used. A second sand set that was tried and not used was removed again, so the credits list only what is in the media |
+| Only CC0 sources: Poly Haven by source; a `url` entry must state `CC0 1.0` or `Public Domain` | Each `url` entry's page was read before adding it: both audio files are CC0 on their OpenGameArt pages (RandomMind's "Sea and river wave sounds"; The Cynic Project's "Calm Ambient 2 (Synthwave 15k)") |
+| `assets_lock.json`: size and SHA-256 of every file, pinned on first download | A later fetch that gets different bytes stops with an error instead of silently changing the art |
+| `CREDITS.md` generated from the manifest | One row per asset with author, licence and link. CC0 needs no attribution; it is given anyway |
+
+### S2. `make_water_normal.py`
+
+A tileable water normal map made in numpy (sine waves with integer wave vectors, so they repeat exactly over the tile), saved as `ArtSource/generated/T_WaterRipples_N.png`. Our own texture, so no licence question. Integer wave vectors are what make it tile: a non-integer one would leave a seam at the tile edge.
+
+### S3. `ue_python.bat`
+
+Runs one editor Python file as a commandlet: `UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script="<file>" -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities,SequencerScripting,MovieRenderPipeline -unattended -nosplash -nullrhi -nosound`. The commandlet parses `-Script=` itself (`PythonScriptCommandlet.cpp:15-38`). `-EnablePlugins=` turns plugins on for this process only (`PluginManager.cpp:1546`). **The `.uproject` is unchanged:** an enabled Movie Render Queue plugin makes every cook try to cook its editor-only widgets (found in UE5-UpdateBudget, 07). **`unreal.log` output goes to `SpawnPacer\Saved\Logs\SpawnPacer.log`,** not to the queue's job log: a 7-second job with an empty log is normal, and the project log is where a Python error shows.
+
+### S4. `ue_import_assets.py`
+
+| Part | Why |
+|---|---|
+| `scan_paths_synchronous(["/Game", "/Interchange"], True)` first | A commandlet does not scan the asset registry up front; without it the engine's pipeline assets are "not found" |
+| Two copies of Epic's default glTF pipeline: `PL_ShowcaseGLTFCombined` (`combine_static_meshes_behavior = ALL`, `bake_meshes = True`) and `PL_ShowcaseGLTFSeparate` (`DO_NOT_COMBINE`, `bake_meshes = False`); both `build_nanite = True`, no collision, `force_all_mesh_as_type = IFMT_STATIC_MESH` (`InterchangeGenericAssetsPipelineSharedSettings.h:71`) | **Combined:** one static mesh per model, because one mesh component shows one mesh. **Separate** (only `wooden_barrels_01`): that set is two whole barrels and seventeen broken pieces; the Showcase uses the whole barrels one by one, each with its own pivot. Forcing static meshes matters for the cannon, which is rigged: without it the import made a skeletal mesh. Copies, so the engine's asset is never changed |
+| `ImportAssetParameters.override_pipelines` = [the copy, `DefaultGLTFPipeline`], `import_asset` | The documented way to run a custom pipeline stack from script |
+| `TEXTURE_SETS = {"coast_sand_01"}`: imported as plain textures | A Poly Haven texture set's glTF is only a preview sphere; the scene script builds its own sand material from the colour, normal and roughness maps |
+| Normal maps → `TC_NORMALMAP`, linear data maps → `srgb = False` | Interchange can't know from a file name that a JPG holds normals or roughness; wrong settings shade the surface wrongly |
+| `Saved/showcase_import_report.json` | Every mesh's bounds and material slots: the scene script's placements and the cargo looks were sized from it (a crate is 53 × 117 × 46 cm, a barrel 74 across and 92 tall, the lantern's glass is slot 1, the pier's base is 99 cm below its origin) |
+
+### S5. `ue_build_scene.py`: the map `/Game/Showcase/Maps/Showcase`
+
+Deletes and rebuilds every material and the whole map on each run, so the scene is defined by this file. Units are centimetres; the sea is +X and the water line runs along Y at X = 0.
+
+| Part | Why |
+|---|---|
+| `enable_nanite_on_imported_materials()` | Sets an instance-level Nanite usage override on every imported material instance (06 §47) |
+| `M_SC_Sky`: unlit, two-sided, `is_sky`, a Custom node that rotates the view direction by `YawDegrees` and samples the HDRI cube | The sky dome. One rotation value turns the sky and the fog's colour together |
+| `M_SC_Water`: two panned world-space ripple normals (18 m and 56 m tiles), blended and flattened with distance; near-black base colour, specular 0.25, roughness 0.07 | A calm sea that carries the sun's glitter path. World-space UVs, so a large plane has no stretched texture |
+| `M_SC_Sand`: Poly Haven's `coast_sand_01` on world UVs at 15 m, mixed with a 53 m copy of itself; a wet band below 22 cm (darker, roughness 0.16) | The second, larger copy hides the repeat of the first on a beach seen from 40 m up. The wet band makes the water line read as a shore instead of a hard edge between two planes |
+| `M_SC_LanternGlass`: opaque, emissive (1, 0.42, 0.12) × 380, Nanite usage | Opaque on purpose: opaque glow shows up in reflections and in Lumen's screen traces. **Tuned by looking:** at a sunset exposure a weaker glow disappeared |
+| `lantern.set_material(1, glass)` on the mesh asset | The imported glass is translucent, which a Nanite mesh can't draw: the engine logged a warning every time a spawn put the lantern on a component (seen in the first 4K render's log). The mesh now carries the right material itself (06 §47) |
+| Sky dome (engine sphere × 200,000), sky light (**real-time capture** of the dome), a directional sun (10 lux, warm, 7° above the horizon, azimuth −8°), exponential height fog with volumetric fog, the HDRI as its inscattering colour and a **30 km cut-off** | The sun's direction matches where the HDRI's sun stands (`SKY_YAW = -46`, found from panorama renders). **Found by rendering:** without the fog cut-off the dome was fully fogged, the sky looked washed out, and turning the HDRI by 30° moved the glow by only 4° (07) |
+| Unbound post-process volume: Lumen GI and reflections, manual exposure −1.0, bloom, vignette, film grain, a little chromatic aberration | Lumen for this map only |
+| The sand plane, pitched 3°; `ground_z(x) = -x × tan 3°` | A beach that rises away from the sea. Everything that stands on it (rocks, props, cameras, the director) takes its height from `ground_z`. **Caught in the first scout render:** cameras placed at a fixed height were under the sand at the back of the beach |
+| `place_centred(asset, centre, base_z, yaw, scale)` | Places a scan by the centre of its bounds and its lowest point, because a scan's pivot is arbitrary. It does not say which way a mesh is long: the first scout render had the cliffs turned 90° (the import report's bounds gave the right yaws) |
+| `SCENE`: three cliffs (five placements at 2.0–2.2×) closing the beach at the back and on both sides, coast rocks at the water line, two pier segments, a cannon and a chest | The cliffs frame every shot and hide the edge of the world; the back cliff's caves catch the low sun |
+| `SHIPS`: `dutch_ship_large_01` 62 m out, `dutch_ship_medium` 125 m out | Silhouettes against the sunset; the pier points at the nearer one |
+| `cargo_looks()`: 4 looks for `ASPCrate`, 3 for `ASPGrunt`, 1 for `ASPBoss` (24 parts, checked: the script stops if the count differs) | Each look is a small still life sized from the import report. The boss's parts are listed **from the ground up**, because they register one per job in that order |
+| `SPShowcaseDirector` at x = −2,000, pitched −3° with the sand: area ±16.5 m × ±62 m, landing point at the pier's foot, 400 actors, seed 2, one keep-out circle | The wave spreads out from where the cargo "comes ashore" (05 N1) |
+| `PlayerStart` far below the water | The default pawn (a sphere with a shadow) spawns there, out of every shot |
+
+### S6. `ue_build_sequences.py` and `shots.json`
+
+| Part | Why |
+|---|---|
+| `shots.json` → `stills` (three **groups** of fixed cameras), `shots` (eight camera moves), `live` (the packaged run's camera path) | All cameras in one data file: changing a shot is an edit and a re-run, not editor work |
+| A stills group = one sequence `SEQ_Stills_<group>` + its `args` | A group is one run of the game, so its cameras share one state of the cargo: `Full` (everything on the beach: `--hold --mode Burst`), `Front` (the nearest 150 places only: `--count 150`, the wave front), `Empty` (no wave: the first wave is set far in the future) |
+| A shot's `args`: `--hold`, `--mode`, `--first-wave`, `--budget-ms`, `--life`, `--cycle` | Each move is rendered with its own director options. The arrival shots use `--mode Paced --first-wave 3.6 --budget-ms 0.25`; the pool shot `--mode Pooled --first-wave 3.0 --life 3.2 --cycle 5.4` |
+| **Why `--budget-ms 0.25` in the arrival shots** | In a Movie Render Queue run the game's clock moves 1/120 s per engine frame (30 fps × 4 samples). At the real 2 ms budget the whole wave would be in within a fraction of a second of film. A smaller budget admits about one job per frame, so the arrival takes about 3 s of film and the order (nearest first) can be seen. The caption says the arrival is slowed for the camera; its timing is illustrative |
+| **Why `--first-wave 3.6`** | The first film frame is at about 2.1 world seconds (start-up plus 64 warm-up frames; read off a preview: a wave requested at 3.6 s appeared at film frame 43). The value puts the arrival 1.5 s into the shot |
+| `live`: three keys of one **one-way** arc behind the beach, 130 s, 20 mm | A path that never turns back keeps every frame visibly different from the one before (a ping-pong path stands almost still at its turning points; UE5-UpdateBudget's first recording had that). 130 s is longer than warm-up plus recording, so the loop point is never on screen |
+| Cameras: `CineCameraActor`, manual focus, focal length and aperture per shot | A physical camera: depth of field from aperture and focus distance |
+| `build_stills`: 2 frames per still, one camera cut each | Movie Render Queue warms up before every camera cut, so each still gets a settled Lumen and TSR history. The **first** frame of each cut is kept |
+| One `SEQ_<shot>` per move: keys of location + look-at point, rotation computed per key, yaw unwrapped, auto tangents | Two keys give a smooth ease-in/ease-out move; unwrapping stops a 350° → 10° pair from spinning the long way |
+| `CFG_Preview` (1920×1080, 1 sample), `CFG_Final` (3840×2160, 4 temporal samples), `CFG_ShotPreview` (1920×1080, 4 samples), `CFG_Still` (3840×2160, 16), `CFG_StillPreview` (1920×1080, 16); all PNG, cinematic game overrides, warm-up frames rendered | Previews in under a minute. `CFG_ShotPreview` exists because the game's clock steps once per sample: a preview with 1 sample would show a wave arriving at a different film frame than the 4-sample final |
+| `build_live_map`: duplicates the map to `Showcase_Live`, removes the copied cameras, **then** makes the live camera and `SEQ_Live` in the copy, checks every binding with `locate_bound_objects`, and adds a `LevelSequenceActor` with `auto_play`, loop −1 (06 §46) | The packaged run needs a moving camera without Movie Render Queue. A separate map, because an auto-playing sequence in the render map would fight Movie Render Queue's sequence for the camera |
+
+### S7. `run_mrq.py`, `render_shots.py`, `package_showcase.bat`, `Tools\package.bat`, `capture_gameplay.py`
+
+| Part | Why |
+|---|---|
+| `run_mrq.py`: `UnrealEditor-Cmd.exe <uproject> <map> -game -LevelSequence=… -MoviePipelineConfig=…` (`MovieRenderPipelineCommandLine.cpp:148,153`), the distance-field `-ini`, the director's switches (`director_args`), `sp.BudgetMs` as `-ini:Engine:[ConsoleVariables]:sp.BudgetMs=…` | The same way the benchmark sets cvars before start-up (06 §36). Old frames of the sequence are deleted first, so a failed render can't be mistaken for a finished one; the script fails if no frame was written |
+| `render_shots.py stills` / `shots`, `--config`, `--only` | One Movie Render Queue run per group or shot with its own `args`, one queue job for all: a failure stops at that run and keeps the earlier frames |
+| `package_showcase.bat` | BuildCookRun with only the live map (`-map`, `-MapsToCook`), its own staging and archive folders (under `Build_Showcase\`), and distance fields for this cook only (`-AdditionalCookerOptions`). Flags verified in `AutomationUtils/ProjectParams.cs` (lines in the script's header). The cook uses the default `Saved\Cooked\Windows`, which any later cook rewrites |
+| `Tools\package.bat`: `-MapsToCook=/Engine/Maps/Templates/Template_Default` (added in Stage B) | Without a named map the cooker cooks every map in `Content\`. On a machine with the git-ignored `Content\Showcase` a new bench package would then also hold the Showcase art (bigger package, same code, same bench map). Naming the bench map keeps the two packages apart. The existing `Build\` was not rebuilt |
+| `capture_gameplay.py` (record) | Starts the packaged build on the live map in a borderless **1920×1080** window at 0,0 (06 §47) with `-SPShowcaseWavesPerMode=3`, a 7.5 s cycle and a 4.5 s life, `stat unitgraph`, `stat raw` (the graph plots each frame's own time, not the smoothed one, so one long frame is one spike: `UnrealClient.cpp:455-464`; added after the first take, 08), `sp.Debug 1` and `t.MaxFPS 60` with `-novsync`. It waits until the last warm-up wave has been on the beach for `--lead` seconds (3.8 s after its logged request, so that wave leaves while the recorder starts up), then records the window with ffmpeg's `gfxcapture` (Windows Graphics Capture), every presented frame once with its time stamp (`-fps_mode passthrough`), NVENC constant quality 14. It writes the director's log lines with their capture times to `gameplay_raw.json` |
+| `find_window`, the client-rectangle check | From a per-monitor-DPI-aware process: the script refuses to record a window that is not exactly 1920×1080 at 0,0 (exit 4) |
+| `logged_events`: four regular expressions on the `Showcase:` lines | Wave requested / entered / release requested / left, with wave number, mode and the log's own time stamp. The video's labels are placed at these times, not at planned ones |
+| `capture_gameplay.py --probe` | No recording: the same run with the CSV profiler from the first frame and a clean exit when the capture is complete. Then, per mode, the frame, game-thread, render-thread and GPU time and every frame over 25 ms with its wave. **A frame's wave comes from SpawnPacer's own CSV column `SpawnPacer/Jobs`:** a stretch of frames with jobs, after a second or more without any, is a wave entering (even stretches) or leaving (odd ones); the mode is the one the director logged for that wave. The first version summed frame times from the first CSV row against the planned wave times and was a whole wave off, because the CSV starts with the map's loading frames. Used to check that the SpawnPacer modes hold 60 fps before recording (08) |
+
+### S8. `make_stills.py`, `annotations.json`, `Tools\annotate.py`
+
+| Part | Why |
+|---|---|
+| `raw`: first frame of each still's cut, named by the camera's own number (`P07_top_down` → `07_top_down`) → `Portfolio/Screenshots/Raw/<nn>_<name>.png` (3840×2160) and `Media/Screenshots/Raw/<nn>_<name>_web.jpg` (1920 px) | Full-size files stay out of git (`Portfolio\` is git-ignored; the repository hook refuses files over 20 MB); the 1920 px copies are what the README shows. A group that was not rendered this time is skipped, so its finished stills stay |
+| `debug VIDEO t name …` → stills 13 and up | Frames of the real-time recording (1920×1080): the frame-time graph and the debug lines can't be in a Movie Render Queue frame (06 §46). They are labelled as real-time frames and are not counted among the 4K stills. Used: 10.4 s (just after a pacing-off wave), 17.9 s (a paced wave partly in), 39.6 s (a pooled wave coming back) of `gameplay_60.mkv` |
+| `compare VIDEO t_off t_paced` → `Annotated/09_before_after` | The before/after card: a pacing-off frame (10.4 s, just after a wave, so the graph holds the spike) beside a SpawnPacer frame (18.4 s, just after a paced wave). Each side is the whole frame at a third of its size and, under it, the engine's graph cut from the same frame (`GRAPH_CROP`, read off a captured frame) at nearly its own size, under a plain label on a dark card. Both are real frames of one take; nothing is drawn over them |
+| `cover` | The 4:3 part of still 01 the upload kit's cover uses, with the lower half darkened towards the bottom edge (to 40 % brightness; numpy, one multiplier per row) so the title and the numbers read over the lit cargo. The cover is a designed image; the raw still is not changed |
+| `annotated`: `annotate.py` on `annotations.json` (six 4K stills) | `annotate.py` (shared portfolio tool) draws minimal Inter captions on a copy, never on the raw file. Every value in `annotations.json` is copied from the README's result tables; the script computes nothing |
+| `debug_annotated`: the two real-time frames (`DEBUG_ANNOTATED`) | These get the gameplay video's caption (`make_videos.caption`) instead: `annotate.py` puts its caption bottom-left over a full-width gradient, which is exactly where the engine draws its frame-time graph. This caption starts right of the graph and leaves it as bright as the game drew it. No number is added to these two |
+| Every image is re-saved by Pillow | No renderer or encoder metadata survives |
+
+### S9. `make_videos.py`
+
+| Part | Why |
+|---|---|
+| `cards`: title card, end card and caption overlays drawn with Inter (OFL, `Tools/fonts`) | The same type as the annotated stills. The end card's numbers are the bench batch's (README "Before / after comparison") |
+| `retime`: `gameplay_raw.mkv` → `gameplay_60.mkv` + `gameplay_60.json` | The raw capture holds every frame the game presented, stamped with the time it reached the desktop. The desktop is composed at 165 Hz, so a frame of the 60 fps game stays up for 1 to 5 refreshes: sampling that on a fixed 60 Hz clock repeats and drops frames. `retime` keeps the frames in order, **one per 1/60 s** |
+| `retime`: `HITCH_MS = 45`, `hold = round(gap × 60 / 1000)` | **The exception that is the point of this project.** A frame that stayed up 45 ms or longer is a long frame of the game (a whole wave spawned in it). Laying it out as one 1/60 s frame would *hide the hitch* and make the "before" look as smooth as the "after". So it is held for its real length. Below 45 ms a gap is ordinary 165 Hz jitter (a normal frame can stay up 30 ms) |
+| `retime`: the clock offset | `capture_gameplay.py` notes the time just before it starts ffmpeg; the first captured frame comes 0.1 to 0.8 s later (ffmpeg and the capture session start up), so the log's times would put every label late by that much. Each pacing-off wave's long frame is on screen from the moment the wave is requested: the median difference between those two times is subtracted from every logged time. Found on the first take (labels 0.78 s late). The script stops if no long frame is found at a pacing-off wave |
+| `TRIM = 1.2`, `GAMEPLAY_SECONDS = 60` | The first 1.2 s of the raw capture are dropped (Windows Graphics Capture starts with a short stall). With the recording starting 3.8 s after the warm-up wave's request, the first recorded wave comes about 2 s into the video and the ninth would come just after its end |
+| `retime`: `STALL_MS = 60` outside the pacing-off part | With SpawnPacer on, a frame of 60 ms or more stops the script: that take is not used. The json lists every held frame with its length and mode, so the SpawnPacer part's long frames (if any) are reported, not hidden |
+| `mode_intervals`: a mode's label starts 1 s before its first wave is requested | The label changes on an empty beach, just before the wave it describes |
+| `gameplay`: the mode label, a hairline box and tag at `stat unit`'s "Frame:" line (`STAT_BOX`, read off a captured frame; the tag has a dark plate because it sits over bright cargo), a note that the timings are illustrative; fade in and out; ambience only; H.264 High, constant quality 17, 60 fps | The label must match what the game was doing, so it comes from the game's own log |
+| `caption(..., left=LIVE_LEFT)` for the three 1080p overlays | The engine draws its graph in the bottom-left corner, where the 4K captions sit. The real-time captions start 720 px from the left, and their gradient fades out towards the left, so nothing covers or dims the graph |
+| `repeats`: repeated frames of the finished file, for the pacing-off part and the SpawnPacer part separately | The owner's smoothness rule (under 2 % repeated frames, no run of 3) applies to the SpawnPacer part; the script fails if it doesn't hold. The pacing-off part's repeats are its real hitches and are reported next to it |
+| `cinematic`: title → empty cove → two arrival shots → a glide through the cargo → **two clips of the real-time run** (pacing off, then SpawnPacer; taken from `gameplay_60.mkv`, scaled up from 1920×1080 and captioned as such) → pier, close-up, pool shot, hero shot → end card; 0.8 s cross-fades; ambience plus a quiet music bed; H.264 High, yuv420p, CRF 17, `+faststart` | The frame-time graph is the engineering half of the story, and the only honest source of it is the real-time capture. Shots can be trimmed (`CUT` gives the seconds used) to keep the film under 68 s |
+| `-map_metadata -1`, `-fflags +bitexact` | No encoder or source metadata in the files |
+
+### S10. `measure_repeats.py`
+
+The whole-file smoothness check, copied from UE5-UpdateBudget. ffmpeg decodes to 480×270 greyscale with `-fps_mode passthrough`; a frame is a repeat when its mean absolute difference from the frame before is under 0.1. `make_videos.py` uses its `frame_differences` for both the raw capture and the finished file.
+
+### S11. `make_architecture.py`, `fiverr_kit.json`, `Tools\fiverr_kit.py`
+
+| Part | Why |
+|---|---|
+| `make_architecture.py` → `Media/architecture.png` | The overview diagram of 02 §5 as a picture (matplotlib boxes and arrows), for the PDF and the portfolio folder, which can't render the Mermaid diagram. It replaces an older picture that still said "27 automation tests" |
+| `fiverr_kit.json` | The upload kit's four 1024×768 images: the cover (the darkened 4:3 part of still 01 with the project name, one line and three bench numbers: 80.94 → 7.13 ms, 18 → 0 frames over 33.3 ms, 99.83 % of spawn frames in budget), still 03, the before/after card, still 04 |
+| `fiverr_kit.py images / video / doc / text / check` (shared portfolio tool) | Builds the images, encodes the cinematic to under 48 MB at 1080p, renders `Project_Explained.md` to PDF, checks the listing text's limits, and `check` verifies every limit of the kit (`KIT OK`) |

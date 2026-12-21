@@ -1,0 +1,19 @@
+{
+ "project": "SpawnPacer",
+ "accent": "#FFB060",
+ "out_dir": "../../Portfolio/Fiverr",
+ "images": [
+  {"input": "../../_wip/cover_source.png", "name": "01_cover", "focus": [0.5, 0.5],
+   "kicker": "Unreal Engine 5 · C++ · Performance",
+   "title": "SpawnPacer",
+   "subtitle": "Hitch-free spawning under a frame-time budget",
+   "metrics": [{"value": "80.94 → 7.13 ms", "label": "worst frame, 500-actor wave"},
+               {"value": "18 → 0", "label": "frames over 33.3 ms"},
+               {"value": "99.83 %", "label": "spawn frames in budget"}]},
+  {"input": "../../Portfolio/Screenshots/Raw/03_low_lanterns.png", "name": "02_cargo", "focus": [0.5, 0.5],
+   "caption": "Every stack of cargo is one actor, brought in under a 2 ms budget"},
+  {"input": "../../Portfolio/Screenshots/Annotated/09_before_after.png", "name": "03_before_after", "focus": [0.5, 0.5]},
+  {"input": "../../Portfolio/Screenshots/Raw/04_barrel_close.png", "name": "04_cove", "focus": [0.5, 0.5],
+   "caption": "Smugglers' Cove, the Showcase scene. Art: Poly Haven (CC0)"}
+ ]
+}

@@ -607,3 +607,77 @@ The spawn, registration, pool and profiling APIs that the design relies on (`Spa
 6. **Common mistakes.** Expecting only your own message (the engine logged its own first, "Failed to find object"); checking `IsValid()` before a GC and calling that "freed".
 7. **Example.** `AddExpectedMessagePlain(TEXT("can't be found"), ELogVerbosity::Warning);`
 8. **In this project.** `SpawnPacer.Settings.ReachTheSubsystem`, `SpawnPacer.EdgeCases.WorldEndsWithParkedAndHalfSpawned` (05 L2, L3).
+
+## APIs added for the Showcase (Stage B, media only, 2026-12-21)
+
+None of these is used by the plugin, the benchmark or the tests. They exist for the dressed Showcase map, its renders and its captures (05 Part N and Part S).
+
+| # | API | First used in |
+|---|---|---|
+| 45 | Dressing a mesh component at run time: `SetStaticMesh`, `EmptyOverrideMaterials`, `SetMaterial`, `SetCastShadow`; `FName::LexicalLess`; `FApp::GetDeltaTime` | `ASPShowcaseDirector` |
+| 46 | Editor Python, Interchange, Movie Render Queue and auto-playing sequences | `Tools\showcase\ue_*.py`, `run_mrq.py` |
+| 47 | Rendering and capture settings the Showcase depends on | scene script, capture script |
+
+## 45. Dressing a mesh component at run time; `FName::LexicalLess`; `FApp::GetDeltaTime`
+
+1. **What it is.**
+   - `UStaticMeshComponent::SetStaticMesh(UStaticMesh*)` (`Engine/Classes/Components/StaticMeshComponent.h:450`) changes which mesh a component draws.
+   - `UMeshComponent::EmptyOverrideMaterials()` (`MeshComponent.h:101`) removes every per-component material override; `SetMaterial(Slot, Material)` sets one.
+   - `UPrimitiveComponent::SetCastShadow(bool)` (`PrimitiveComponent.h:1965`).
+   - `FName::LexicalLess(const FName&)` (`Core/Public/UObject/NameTypes.h:826`) compares two names as text.
+   - `FApp::GetDeltaTime()` (`Core/Public/Misc/App.h:587`) is the real length of the last frame in seconds.
+2. **Why it exists.** One actor class can show different meshes without a subclass per look. The lexical compare exists because `FName`'s default comparison is by table index: fast, but not alphabetical. `FApp`'s delta is the application's time step, before a world clamps or dilates it.
+3. **How it works.** `SetStaticMesh` on a registered component marks its render state dirty, so the renderer rebuilds the component's proxy; on a component that is not registered yet (a fresh spawn before `BeginPlay`) it only stores the pointer, and the one registration that follows uses the new mesh. A material override lives on the component and wins over the mesh's own material for that slot.
+4. **When to use it.** Variation on one class (props, skins); presentation code that must not change the class.
+5. **When not to.** When the looks differ in behaviour or collision: that is a different class. Not per frame: each change rebuilds render state.
+6. **Common mistakes.**
+   - Reusing a pooled actor without clearing the overrides: the last look's material stays on a slot the new look doesn't set (the director calls `EmptyOverrideMaterials` first).
+   - Sorting components by `FName` with `<` and expecting `Part02` before `Part10`.
+   - Reading `DeltaSeconds` of `Tick` to find a hitch: the world clamps it and a fixed-step run makes it constant. `FApp::GetDeltaTime` of a real-time run is the real frame; **this** frame's value describes the frame before.
+   - Assuming a mesh's own material suits the component: a translucent material on a Nanite mesh logs a warning on every `SetStaticMesh` (the lantern's glass, 07).
+7. **Example.**
+   ```cpp
+   Mesh->SetStaticMesh(Prop);
+   Mesh->EmptyOverrideMaterials();
+   Mesh->SetMaterial(1, GlowMaterial);
+   ```
+8. **In this project.** `ASPShowcaseDirector::Dress` puts cargo props on the benchmark actors' mesh components inside the spawn request's `Initialize` callback (before `BeginPlay` on a fresh spawn, after `OnPoolAcquired` on a reuse); `Tick` uses `FApp::GetDeltaTime` for the status line's "worst frame" (05 N1).
+
+## 46. Editor Python, Interchange, Movie Render Queue and auto-playing sequences
+
+1. **What it is.** The `PythonScriptPlugin` runs Python inside the editor with the `unreal` module, which exposes reflected classes and functions (`unreal.EditorAssetLibrary`, `unreal.LevelEditorSubsystem`, `unreal.MaterialEditingLibrary`, `unreal.InterchangeManager`, …). The commandlet `-run=pythonscript -script="file.py"` runs one file without a window (`PythonScriptCommandlet.cpp:15-38` parses `-Script=`). Movie Render Queue renders a Level Sequence from the command line with `-LevelSequence=` and `-MoviePipelineConfig=` (`MovieRenderPipelineCommandLine.cpp:148,153`; usage text at `:203-209`). An `ALevelSequenceActor` plays a sequence in game; its playback settings hold `bAutoPlay` and `LoopCount` (`MovieSceneSequencePlaybackSettings.h:70,74`; `-1` loops forever).
+2. **Why it exists.** Repeatable content work: the same script rebuilds the same scene, so the scene is defined by code in git, not by an uncommitted binary map.
+3. **How it works.**
+   - Python property names are the C++ names in snake case without the `b` prefix (`bRealTimeCapture` → `real_time_capture`). Structs come back as copies, so a changed struct is set back (`get_editor_property` → change → `set_editor_property`).
+   - **A `USTRUCT(BlueprintType)` of the game module is a Python class too**: the scene script builds `unreal.SPShowcaseLook()` and `unreal.SPShowcasePart()` and writes them to the director's `Looks` (05 N1).
+   - Interchange imports a glTF file through a stack of pipeline assets; a copy of Epic's default pipeline with changed settings is passed with `ImportAssetParameters.override_pipelines`.
+   - Movie Render Queue runs the map in `-game` mode with the editor binary and takes control of time: the game's clock moves one temporal sample at a time (1/120 s for 30 fps with 4 samples). For each camera cut it renders warm-up frames, then the samples it accumulates into one output frame.
+4. **When to use it.** Building or batch-changing assets and maps; renders that must be reproducible.
+5. **When not to.** Runtime code, and anything a C++ class should own. Python is editor-only here, and the four plugins are not in the `.uproject`: each script run turns them on with `-EnablePlugins=` (`PluginManager.cpp:1546`), so neither package contains them.
+6. **Common mistakes.**
+   - In a commandlet the asset registry is not scanned up front: a path lookup fails until `scan_paths_synchronous` runs.
+   - `unreal.log` lines go to the project's log file (`Saved\Logs`), not to the commandlet's console: a job log without them does not mean the script did nothing.
+   - A property named like a Python keyword (`Class`) can't be set by keyword; the look's member is `ActorClass`.
+   - Previewing a timed shot with fewer temporal samples than the final: the game clock steps per sample, so a wave arrives at a different film frame (`CFG_ShotPreview` keeps the final's 4 samples).
+   - A map with an auto-playing sequence rendered by Movie Render Queue (two sequences fight over the camera), which is why the live map is a separate copy.
+7. **Example.** `les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem); les.load_level("/Game/Showcase/Maps/Showcase"); …; les.save_current_level()`
+8. **In this project.** Import, scene, cameras, sequences, presets and the live map are all built by `Tools\showcase\ue_*.py` (05 Part S). **Limit:** on-screen debug text and `stat` displays are not in Movie Render Queue frames, so the frame-time graph and the `sp.Debug` lines come from a real-time capture of the packaged build (08, "Showcase media").
+
+## 47. Rendering and capture settings the Showcase depends on
+
+| Setting | What and why (UE 5.8.4) | Common mistake |
+|---|---|---|
+| `UMaterial::bIsSky` (`Material.h:1090`), Python `is_sky` | Marks the sky-dome material as sky: it is what a real-time sky-light capture sees | An ordinary unlit material on a dome: the real-time capture ignores it |
+| `USkyLightComponent::bRealTimeCapture` (`SkyLightComponent.h:105-108`) | The sky light captures the sky dome, so ambient light and reflections match the visible sky | A separately rotated cubemap that doesn't match the dome |
+| `UExponentialHeightFogComponent::FogCutoffDistance` (`ExponentialHeightFogComponent.h:128`), `InscatteringColorCubemapAngle` (`:66`) | The fog takes its colour from the HDRI (rotated like the dome). The cut-off (30 km) stops the height fog in front of the sky dome, which is 100 km away. **Found by rendering:** without it the dome was fully fogged; the sky was a blurred copy of itself and turning the HDRI barely moved the sun's glow | Tuning the sky's rotation while the fog hides the sky |
+| Post-process `DynamicGlobalIlluminationMethod` / `ReflectionMethod` = Lumen | Lumen for this map only, through its unbound post-process volume. The project's defaults stay as the benchmark measured them | Changing the project setting, which would change the benchmark's rendering cost |
+| `r.GenerateMeshDistanceFields` (default 0, `DistanceFieldAtlas.cpp:55-56`) | Lumen's software tracing needs mesh distance fields. Switched on per process with `-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=True` for the renders and the runtime, and for the Showcase cook only through UAT's `-AdditionalCookerOptions` (`ProjectParams.cs:26,758`) | Turning it on in `DefaultEngine.ini`: every bench cook would build and load distance fields |
+| Material usage `MATUSAGE_Nanite` (`MaterialInterface.h:115`) | Imported glTF material instances did not carry it, so `-game` runs would draw the default material on the Nanite meshes; the scene script sets an instance-level usage override, and `M_SC_LanternGlass` sets it on the base material | Fixing it only in the editor viewport, where the flag is added on the fly |
+| `UStaticMesh::SetMaterial` (`StaticMesh.h:2367`), Python `set_material` | The lantern mesh itself gets the glowing glass in slot 1, replacing the imported translucent glass a Nanite mesh can't draw | Leaving the translucent material on the mesh and overriding per component: every spawn then logs a warning before the override is set |
+| `bUseBorderlessWindow` (`GeneralProjectSettings.h:76`, read at `GameEngine.cpp:553`) with `-WinX=`/`-WinY=` (`GameEngine.cpp:567`) | A borderless 1920×1080 game window at the top-left of the 2560×1600 display: the client area is exactly the capture area | A bordered window at 0,0: its frame pushes the client area off the screen edge |
+| `bAllowHighDPIInGameMode` (`UserInterfaceSettings.h:196`, `False` in `BaseEngine.ini:1477`; read by `FSlateApplication::InitHighDPI`, `SlateApplication.cpp:1010-1035`) and `-ForceRes` (`GameEngine.cpp:413-414`) | A packaged game is DPI-unaware by default, so on this 150 % display Windows would bitmap-stretch its window. Set to `True` with `-ini:` for the capture run only, `-ResX/-ResY` are physical pixels. `-ForceRes` keeps the engine from shrinking the window | Trusting the requested size: the capture script checks the real client rectangle from a DPI-aware process and refuses to record otherwise |
+| `t.MaxFPS` (`UnrealEngine.cpp:12137`) with `-novsync` (`UnrealEngine.cpp:2559`) | The recording's frame pacing: the engine's own limiter holds 60 frames per second. Set with `-ExecCmds=` for the capture run only | Relying on VSync for 60 fps on a 165 Hz display |
+| `stat unitgraph` (`UEngine::ToggleStatUnitGraph`, `UnrealEngine.cpp:19879-19893`) | The engine's frame, game, draw and GPU times as lines and as a graph over time; switching it on also switches on `stat unit`. In the recording it is the "frame-time overlay": a burst wave is a spike, a paced wave is flat | Reading it as a benchmark: Lumen, a dense scene and a screen recorder run beside the game |
+| `stat raw` (`UEngine::ToggleStatRaw`, `UnrealEngine.cpp:19925-19941`; used at `UnrealClient.cpp:455-464`) | Makes the unit graph plot each frame's own time instead of the smoothed value (the graph's title changes to "(Raw timings)", `UnrealClient.cpp:1123`); switching it on forces the graph on. With the default smoothing a single 76 ms frame was a small bump; raw, it is one spike with its value printed beside it. The graph's "33.9 ms (budget)" line is the engine's `t.TargetFrameTimeThreshold` (`UnrealClient.cpp:1046-1049`), not SpawnPacer's budget | Showing one long frame with the smoothed graph: the hitch all but disappears (the first take, 08) |
+| `-FORCELOGFLUSH` (`OutputDeviceFile.cpp:575`) | Every log line reaches the file at once, so the capture script sees a wave's release when it happens and starts the recording at a known moment | Polling a buffered log: the line can arrive seconds late |
+| `-csvCaptureFrames=N` (`CsvProfiler.cpp:5177`) and `-ExitAfterCsvProfiling` (`:4309`) | The probe: a CSV capture from the first frame and a clean exit when it is complete | Leaving the CSV capture on in the final take: the engine draws "CsvProfiler frame: N" on screen (`UnrealEngine.cpp:13785-13796`) |

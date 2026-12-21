@@ -32,3 +32,9 @@ Benchmarks/Summaries/*_timers.csv
 # Parked code and doc drafts (never committed; the shared session scratchpad must not hold them).
 _wip/
 Portfolio/
+
+# Showcase media pipeline: downloaded CC0 source art (re-fetch with Tools/fetch_assets.py), the imported Showcase
+# content (rebuilt by Tools/showcase/*.py) and the separate Showcase package. Large and reproducible, so never committed.
+SpawnPacer/ArtSource/
+SpawnPacer/Content/Showcase/
+Build_Showcase/

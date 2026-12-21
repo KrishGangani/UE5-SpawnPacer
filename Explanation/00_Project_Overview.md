@@ -2,7 +2,7 @@
 
 > *"This was the problem. This was my investigation. This was my solution. These were my technical decisions. This was how I measured the results."*
 
-**Status (2026-12-21):** engineering complete. Phases 1–9 are done and Phase 10's documents, charts and results are written; the recorded demo is produced separately. 6 of 7 success criteria are met; SC2 (a worst frame separated from the paced baselines, and a p99 bound) is not, with its root cause in `09`. Results: [README](../README.md#benchmark-results), evidence: [09](09_Testing_And_Benchmarks.md#mega-polish-finish-stage-a-2026-12-18).
+**Status (2026-12-21):** complete. Phases 1–9 are done, Phase 10's documents, charts and results are written, and the recorded demonstration (Stage B: Showcase scene, stills, two videos) was produced on 2026-12-21. 6 of 7 success criteria are met; SC2 (a worst frame separated from the paced baselines, and a p99 bound) is not, with its root cause in `09`. Results: [README](../README.md#benchmark-results), evidence: [09](09_Testing_And_Benchmarks.md#mega-polish-finish-stage-a-2026-12-18).
 
 ---
 
@@ -50,6 +50,12 @@
 - a per-stage cost chart per class (construct, register, finish);
 - the latency-versus-hitch trade-off chart;
 - the soak report.
+
+**What was recorded in the end (Stage B, 2026-12-21).** The plan above was written in Phase 1 for the bench arena. The recorded demonstration uses a dressed Showcase scene instead ("Smugglers' Cove": the bench's own actor classes with cargo props, 05 Part N and Part S), because a grey arena with cubes shows the numbers but not the work:
+- **One real-time take, not a side-by-side:** the same wave of 400 actors enters with pacing off, then paced, then from the pool, with the engine's frame-time graph and the `sp.Debug` line on screen (`SpawnPacer_Gameplay_1080p60.mp4`). The "before" is the subsystem with `sp.Enabled 0` (pass-through, measured at 1.00 × B0's work, README SC7), so one code path dresses the actors in all three modes. A side-by-side of two windows would have halved the picture and doubled the load on one GPU.
+- A 4K cinematic of the scene with two clips of that take, 12 stills at 3840×2160, annotated stills with bench numbers, and a before/after card.
+- The **charts** are the three in `Media/`, drawn from the bench batches: the main matrix (worst frame, budget overruns and latency per configuration, which is the latency-versus-hitch trade-off), the budget sweep and the wave-size scaling. A per-stage cost chart was not drawn. The soak summaries are in `Benchmarks/Summaries/`.
+- The media measures nothing. How it was made and checked: 08 "Showcase media"; every file: `Media/README.md`.
 
 ## G. Portfolio presentation (produced in Phase 10)
 
