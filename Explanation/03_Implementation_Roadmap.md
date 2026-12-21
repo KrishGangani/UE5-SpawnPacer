@@ -47,6 +47,6 @@
 | 7 Testing ✅ | Edge cases (0 and 1 requests, 5,000-actor wave, budget 0.1 ms, all-cold classes, release during spawn, world teardown mid-wave, pool exhausted), stability (a 30-minute soak), scalability (wave size sweep) |
 | 8 Profiling ✅ | **Main batch:** 6 configs × 6 interleaved runs + priming, fixed step; budget sweep; overhead batch; `-LLM` memory runs (SC6); one uncapped confirmation run per config; Insights drill-downs. Optimisations only with data (`11_Optimization_Decisions.md`) |
 | 9 Code review ✅ (Stage A: a written self-review, no tool-driven review by the owner's rule) | `code-review` and `simplify`, plus a written self-review: weaknesses, not praise |
-| 10 Portfolio ✅ except the video (Stage B) | Charts (`dataviz`), an architecture page, the B0-vs-SPS video, README results, interview Q&A |
+| 10 Portfolio ✅ | Charts (`dataviz`), an architecture picture, README results, interview Q&A. **Stage B (2026-12-21):** the recorded demonstration, in a dressed Showcase scene instead of the bench arena: one real-time take with pacing off, paced and pooled (the planned "B0-vs-SPS video", with pass-through as the before), a 4K cinematic, 12 stills and the upload kit (05 Part N and Part S, 08 "Showcase media", 09 "Showcase media") |
 
 **Rough cost of the main batch:** 37 runs × (≈ 15 s load + 5 s warm-up + 36 s capture + exit) ≈ 40 minutes, scripted and unattended, queued as one job.

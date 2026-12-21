@@ -52,6 +52,8 @@ FADE = 0.8
 ENCODE_TAIL = ["-map_metadata", "-1", "-fflags", "+bitexact", "-movflags", "+faststart"]
 MODES = ("Burst", "Paced", "Pooled")
 # The cinematic, in order: ("card", file, seconds) | ("shot", name, seconds used, caption or None) | ("live", mode, lead, seconds, caption)
+# 72 s of parts minus 11 cross-fades of 0.8 s = 63.2 s: inside the brief's 60-68 s. S6 uses its first 4 s only: after
+# about 3.3 s the camera has slid past the barrel it focuses on (3.2 m, f/2) and the whole frame is soft.
 CUT = [("card", "title.png", 4.0),
        ("shot", "S1_empty", 6.5, None),
        ("shot", "S2_arrive_high", 8.0, "cap_arrive_4k.png"),
@@ -60,7 +62,7 @@ CUT = [("card", "title.png", 4.0),
        ("live", "Burst", 1.6, 5.0, "cap_burst_4k.png"),
        ("live", "Paced", 1.0, 6.0, "cap_paced_4k.png"),
        ("shot", "S5_pier", 6.0, None),
-       ("shot", "S6_close", 5.5, None),
+       ("shot", "S6_close", 4.0, None),
        ("shot", "S7_pool", 8.0, "cap_pool_4k.png"),
        ("shot", "S8_hero", 6.0, None),
        ("card", "end.png", 6.0)]
@@ -156,12 +158,12 @@ def cards():
     caption(os.path.join(PARTS, "cap_arrive_4k.png"), "One wave  \u00b7  400 actors requested in one frame",
             "SpawnPacer brings them in a few per frame.", slow)
     caption(os.path.join(PARTS, "cap_pool_4k.png"), "Actor pool  \u00b7  park and reuse",
-            "The wave leaves, parks, and comes back.", "Movie render. Every actor is reset and checked before it is reused.")
+            "The wave leaves, parks, and comes back.", "Movie render. A parked actor is reset before it is reused; nothing is spawned for the second wave.")
     live4k = "Real-time capture of the packaged build, scaled from 1080p. On-screen timings are illustrative."
     caption(os.path.join(PARTS, "cap_burst_4k.png"), "Real time  \u00b7  pacing off",
-            "The whole wave lands in one frame: a hitch.", live4k, dark=True)
+            "The whole wave lands in one frame: a hitch.", live4k, dark=True, left=LIVE_LEFT)
     caption(os.path.join(PARTS, "cap_paced_4k.png"), "Real time  \u00b7  SpawnPacer, 2 ms budget",
-            "The same wave, spread over many frames.", live4k, dark=True)
+            "The same wave, spread over many frames.", live4k, dark=True, left=LIVE_LEFT)
     note = "Real-time capture of the packaged build. On-screen timings are illustrative; headline numbers come from the bench."
     caption(os.path.join(PARTS, "cap_Burst_1080.png"), "Pacing off  \u00b7  sp.Enabled 0  \u00b7  the long frames are real",
             "400 actors spawn in the frame that asks for them.", note, 1920, 1080, stat="frame time: hitch on every wave", dark=True, left=LIVE_LEFT)

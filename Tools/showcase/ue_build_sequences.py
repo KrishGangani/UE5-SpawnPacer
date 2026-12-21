@@ -11,10 +11,14 @@ Reads Tools/showcase/shots.json:
             own director options (its "args").
   "live":   the camera path of the packaged real-time run -> SEQ_Live, auto-played (looping) by a Level Sequence Actor in
             the copy /Game/Showcase/Maps/Showcase_Live
-Writes the presets CFG_Preview (1920x1080, 1 sample), CFG_Final (3840x2160, 4 temporal samples), CFG_ShotPreview
-(1920x1080, the timing of CFG_Final), CFG_Still (3840x2160, 16 temporal samples) and CFG_StillPreview (1920x1080, the
-timing of CFG_Still) to /Game/Showcase/Cinematics. A preview preset keeps the sample count of the final one because the
-game's clock moves one sample at a time: with fewer samples a wave would arrive at a different film frame.
+Writes the presets CFG_Preview (1920x1080, 1 sample), CFG_Final (3840x2160, 4 temporal samples), CFG_FinalFast
+(3840x2160, 2 temporal samples), CFG_Final8 (3840x2160, 8 temporal samples), CFG_ShotPreview (1920x1080, the timing of
+CFG_Final), CFG_Still (3840x2160, 16 temporal samples) and CFG_StillPreview (1920x1080, the timing of CFG_Still) to
+/Game/Showcase/Cinematics. A preview preset keeps the sample count of the final one because the game's clock moves one
+sample at a time: with fewer samples a wave would arrive at a different film frame. CFG_FinalFast halves the render time
+of a shot; it is clean where the camera moves slowly or far from the cargo (S5, S6, S7). With fast parallax close to the
+lens (S4's glide past the cargo) 2 samples show the motion blur as two separate copies of an edge, so S4 uses CFG_Final8.
+The slowed arrival shots (S2, S3), the empty cove (S1) and the crane over the cargo (S8) use CFG_Final.
 Output goes to <project>/Saved/MovieRenders/<sequence>/.
 """
 import json
@@ -208,6 +212,8 @@ def main():
 
     make_config("CFG_Preview", 1920, 1080, 1, 64)
     make_config("CFG_Final", 3840, 2160, 4, 64)
+    make_config("CFG_FinalFast", 3840, 2160, 2, 64)       # half the samples, half the render time (see the top of the file)
+    make_config("CFG_Final8", 3840, 2160, 8, 64)          # smooth motion blur for fast parallax near the lens (S4)
     make_config("CFG_ShotPreview", 1920, 1080, 4, 64)     # the timing of CFG_Final, so a preview shows a wave where the 4K shot will
     make_config("CFG_Still", 3840, 2160, 16, 96)
     make_config("CFG_StillPreview", 1920, 1080, 16, 96)   # the timing of CFG_Still, so a preview shows the cargo as the 4K still will

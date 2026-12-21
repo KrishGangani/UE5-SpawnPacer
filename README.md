@@ -4,14 +4,14 @@
 
 **Domain:** Frame-time consistency · actor lifecycle · **Difficulty:** ★★★½☆ · **Engine:** UE 5.8.4
 
-> **Status: engineering complete (Stage A, finished 2026-12-21).** All 10 phases are done except the recorded demo, which is produced separately.
+> **Status: complete (engineering: Stage A; recorded demonstration: Stage B, both finished 2026-12-21).** All 10 phases are done.
 > - **Built and tested:** cost model, admission scheduler, staged spawning (Whole, Deferred, PerComponent), pool with its reset contract, reset verifier, seeded-defect soak, settings, console variables and a Blueprint API. **40 automation tests** pass; editor and game builds have 0 errors and 0 warnings; the packaged build cooks and runs clean.
 > - **Measured:** both paths (spawn SPS, pool SPP) against four baselines, a budget sweep, a K sweep, an overhead batch, an uncapped real-time run, LLM memory, wave sizes from 100 to 5,000, a 150-wave stability run (30 minutes of simulated time) and an Insights drill-down.
 > - **Result:** 6 of 7 success criteria met. **SC2 is not met** (the worst frame isn't separated from the paced baselines beyond run-to-run noise, and the p99 bound is missed by 0.2–0.3 ms); the root cause is stated below and in [09](Explanation/09_Testing_And_Benchmarks.md).
 
 | Phase | 1 Problem | 2 Research | 3 Architecture | 4 Foundation | 5 Implementation | 6 Explanation | 7 Testing | 8 Profiling | 9 Review | 10 Portfolio |
 |---|---|---|---|---|---|---|---|---|---|---|
-| State | ✓ | ✓ | ✓ final | ✓ | ✓ S1–S9 | ✓ | ✓ 40 tests, soak, edge cases, stability, scale | ✓ full campaign | ✓ written review, 1 fix, weaknesses stated | ✓ docs, charts, results (demo video: separate) |
+| State | ✓ | ✓ | ✓ final | ✓ | ✓ S1–S9 | ✓ | ✓ 40 tests, soak, edge cases, stability, scale | ✓ full campaign | ✓ written review, 1 fix, weaknesses stated | ✓ docs, charts, results, recorded demonstration |
 
 ---
 
@@ -55,6 +55,8 @@ The full definitions, windows and protocol: [01_Problem_Analysis.md §6–7](Exp
 ## Architecture diagram
 
 Final (v1.0): [Explanation/02_System_Architecture.md](Explanation/02_System_Architecture.md) §5 (modules and classes), §6 (per-frame flow and the request state machine).
+
+![SpawnPacer architecture: game code, subsystem, scheduler, cost model, pool, settings](Media/architecture.png)
 
 ## Before / after comparison
 
@@ -106,7 +108,26 @@ Raw data and protocol: [Benchmarks/](Benchmarks/README.md).
 
 ## Recorded demonstration
 
-Produced separately (Stage B). The charts above are drawn from the benchmark data by [Tools/make_charts.py](Tools/make_charts.py).
+Two videos and 24 images of a **Showcase** scene (below): a 4K cinematic, a 1080p60 real-time recording, 12 stills at 3840×2160, 3 real-time frames and 9 annotated images. The real-time recording is one take of the packaged build with the engine's frame-time graph on screen: the same wave of 400 actors enters with pacing off (one spike per wave), then paced at 2 ms, then from the pool. Its SpawnPacer part has **0 repeated frames of 2,566**; the pacing-off part's two hitches are kept at their real length and labelled (measured, [Media/README.md](Media/README.md); method in [08](Explanation/08_Debugging_And_Profiling.md)).
+
+The charts above are drawn from the benchmark data by [Tools/make_charts.py](Tools/make_charts.py).
+
+## Showcase
+
+![A full wave of 400 benchmark actors, dressed as cargo, in the Showcase scene](Media/Screenshots/Annotated/02_worst_frame_annotated_web.jpg)
+
+![Before and after: the engine's frame-time graph with pacing off and with SpawnPacer, two frames of the real-time recording](Media/Screenshots/Annotated/09_before_after_web.jpg)
+
+![The paced wave in real time, with the sp.Debug line and the frame-time graph](Media/Screenshots/Annotated/07_debug_paced_annotated_web.jpg)
+
+![Lanterns and cargo on the beach, the ship behind](Media/Screenshots/Raw/03_low_lanterns_web.jpg)
+
+- **What it is:** "Smugglers' Cove", a beach between two cliffs at sunset with two ships and a pier. Every stack of cargo is one of the bench's own actors (`ASPCrate`, `ASPGrunt`, `ASPBoss`, unchanged, with their brain, timers and `BeginPlay` work), brought in through `USpawnPacerSubsystem` and dressed with props. Placed by `ASPShowcaseDirector` ([05 Part N](Explanation/05_Line_By_Line_Code_Explanation.md)); the scene, cameras and renders are built by scripts in [Tools/showcase/](Tools/showcase/) ([05 Part S](Explanation/05_Line_By_Line_Code_Explanation.md)).
+- **Media only.** Every number in a caption comes from the bench batches in *Benchmark results*, not from this scene. The on-screen timings of the real-time recording are illustrative: Lumen, 400 new shadow casters per wave, a screen recorder and a 60 fps cap run beside the game, and a wave is 400 actors, not the bench's 500.
+- **The "before" is real.** With pacing off the whole wave spawns in one frame, and that frame is long (about 76 ms in the take). The recording keeps those frames at their real length instead of smoothing them away; the label on screen says so. In the camera moves of the cinematic the arrival is slowed for the camera (a 0.25 ms budget) and captioned as such.
+- **SC2 is still not met.** The media shows the hitch a plain burst causes and that pacing removes it. It does not show SpawnPacer beating the simpler pacing methods on the worst frame, because it doesn't (see *Before / after comparison*).
+- **Art:** CC0 only (Poly Haven models, sky and sand; audio from OpenGameArt), listed with links in [CREDITS.md](CREDITS.md). The art is downloaded by `Tools/fetch_assets.py` and not stored in git.
+- **Files:** git holds the 1920 px JPGs ([Media/README.md](Media/README.md) lists every shot). The full-size PNGs, both videos, `SpawnPacer_Cinematic_4K.mp4` (3840×2160, 30 fps, 63.2 s) and `SpawnPacer_Gameplay_1080p60.mp4` (1920×1080, 60 fps, 60 s), and the upload kit (`Fiverr/`: four 1024×768 images, a 47.7 MB video, a 9-page PDF that explains the project, the listing text) are in the git-ignored `Portfolio/` folder and in the portfolio's shared drive folder.
 
 ## Main risk
 
@@ -116,7 +137,7 @@ Splitting one actor's spawn is possible only at the two engine seams, so an acto
 
 The UE project is in [SpawnPacer/](SpawnPacer/) (UE 5.8.4, C++):
 - the reusable system is the plugin `SpawnPacerCore`;
-- the demo actors and the benchmark harness are in the game module `SpawnPacer`.
+- the demo actors, the benchmark harness and the Showcase director (media only) are in the game module `SpawnPacer`.
 
 Build and run scripts are in [Tools/](Tools/). Every Unreal job on the development machine goes through a shared job queue, so builds never disturb a benchmark.
 
@@ -146,8 +167,9 @@ P02_SpawnPacer\
 ├── README.md        ← this page (the project's portfolio page)
 ├── Explanation\     ← 00–12, 01b, Phase2_Raw_Notes\, Research\
 ├── Benchmarks\      ← README, Raw\ (captures; only manifests in git), Summaries\
-├── Media\           ← charts drawn from the benchmark data (README there)
-├── Tools\           ← build, package, smoke and test scripts; CPU pinning; benchmark, soak, report, Insights and chart scripts
+├── Media\           ← charts drawn from the benchmark data, the architecture picture, Showcase screenshots (README there)
+├── Tools\           ← build, package, smoke and test scripts; CPU pinning; benchmark, soak, report, Insights and chart scripts; showcase\ (the media pipeline)
+├── CREDITS.md       ← every CC0 asset of the Showcase, with author and link
 └── SpawnPacer\      ← the Unreal Engine project (SpawnPacer.uproject, Source\, Plugins\SpawnPacerCore\, Config\)
 ```
 

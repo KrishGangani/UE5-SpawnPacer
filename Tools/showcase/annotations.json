@@ -24,7 +24,7 @@
   {"input": "../../Portfolio/Screenshots/Raw/03_low_lanterns.png", "name": "04_pool_annotated",
    "kicker": "Actor pool  ·  verified reset",
    "title": "Leave, park, come back clean.",
-   "body": "A released actor is parked, not destroyed. Before it is reused, a verifier compares it with a snapshot of its own fresh state. 10,000 reuse cycles: 0 leaks, and all 6 kinds of planted defect were caught.",
+   "body": "A released actor is parked, not destroyed, and reset before it is reused. A verifier can compare each reused actor with a snapshot of its fresh state: 10,000 checked cycles, 0 leaks, and all 6 kinds of planted defect caught.",
    "metrics": [{"value": "5.5 frames", "label": "500-actor wave from the pool"}, {"value": "7–8 KB", "label": "per parked actor (34–37 KB live)"}],
    "position": "bottom-left"},
   {"input": "../../Portfolio/Screenshots/Raw/10_wave_front_low.png", "name": "05_staged_annotated",

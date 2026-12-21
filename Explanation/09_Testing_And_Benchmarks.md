@@ -663,7 +663,7 @@ Targets as fixed in 01 §6.4 before any SpawnPacer code; nothing was changed aft
 
 ### What remains not done, and why
 
-- **The demo recording:** Stage B's job, by the owner's brief.
+- ~~The demo recording~~: done in Stage B (2026-12-21), next section.
 - **A Blueprint asset driving the API in PIE:** PIE needs the interactive editor, which the unattended queue doesn't run; the reflection test covers the same call path (02 §13 item 12).
 - **A shipped game's content:** the demo classes are synthetic, calibrated to realistic per-actor costs (02 §13 item 13).
 - **The Test build configuration:** the launcher engine can't build it (01 §7); every number is from Development.
@@ -671,3 +671,74 @@ Targets as fixed in 01 §6.4 before any SpawnPacer code; nothing was changed aft
 - **The cause of the slowdown during a long run's first minutes:** seen in the idle frames too and reported; no temperature or clock-frequency data was recorded, so heat is an inference.
 - **Why SPS does about 10% more spawn work per wave than B2** in the untraced main batch: the traced engine scopes don't show it (Insights section).
 - **The two late review findings** (a late snapshot when the verifier is switched on mid-session; `Destroy`'s result not read): stated in 02 §13 items 15–16, not fixed, because neither can occur in this project's runs.
+
+## Showcase media (Stage B, 2026-12-21)
+
+**Media only: no result in this document changes.** The plugin `SpawnPacerCore`, the bench world, the bench configs and the bench package (`Build\`) were not touched. One class was added to the game module (`ASPShowcaseDirector`, 05 Part N); nothing in the bench path references it. How the media was made and checked: 08 "Showcase media"; the scripts: 05 Part S; every file: `Media\README.md`.
+
+### What the Showcase holds
+
+| Part | Count |
+|---|---|
+| CC0 assets (`Tools\assets_manifest.json`, pinned by hash in `assets_lock.json`, credited in `CREDITS.md`) | 23: 1 HDRI (8k), 19 models (2k textures), 1 sand texture set (4k), 2 audio files |
+| Scene dressing placed by `ue_build_scene.py` | 5 cliff placements (3 models), 8 rock groups (5 models), 2 pier segments, 2 ships, a cannon, a chest and a lantern at the back of the beach; sky dome, sea plane, sand plane; sun, sky light, height fog, one post-process volume |
+| Wave actors | 400 per wave: the bench classes `ASPCrate` (3 mesh components), `ASPGrunt` (6) and `ASPBoss` (24), in 8 cargo looks (4 + 3 + 1), from 10 prop meshes |
+| Cameras | 12 still cameras in 3 groups, 8 camera moves, 1 live path (`shots.json`) |
+
+### Queue jobs
+
+| Job | What | Result |
+|---|---|---|
+| `20261221_082050_179405`, `20261221_082758_6b143b`, `20261221_083304_10a352` | Editor build with the director (three iterations of the class) | ✅ each `Result: Succeeded`, 0 errors, 0 warnings |
+| `20261221_082339_e6fb6e` | `ue_import_assets.py`: Interchange import of the 20 Poly Haven models and textures | ✅ 93 s; bounds and material slots in `Saved/showcase_import_report.json` |
+| `20261221_082827_5265ac` … `20261221_084527_608163` (22 jobs) | `ue_build_scene.py` / `ue_build_sequences.py` while the scene was dressed: cliffs, sky yaw, fog cut-off, layout, cameras | ✅ 7 to 12 s each |
+| `20261221_082912_9fef1f` … `20261221_085012_82c779` (10 jobs) | Movie Render Queue previews at 1920×1080 (scout cameras, the 12 stills, the 8 moves), looked at before any 4K render | ✅ 23 to 133 s each |
+| `20261221_085052_afa4a2` | **The 12 stills at 3840×2160, 16 temporal samples** (`render_shots.py stills`) | ✅ 2,384 s. Its log showed the lantern-glass warning (07): the glass was already drawn with the right material, and the mesh asset was fixed before the next step |
+| `20261221_093553_be493e`, `20261221_093602_20cf67` | Scene and sequences rebuilt (lantern glass on the mesh asset; the one-way live path) | ✅ |
+| `20261221_093616_2187f2` | **`package_showcase.bat`**: game target built, the live map cooked and staged to `Build_Showcase\` | ✅ game build `Result: Succeeded`, 0 warnings (the director's file and the module's generated code compiled, `SpawnPacer.exe` linked); cook `Success - 0 error(s), 0 warning(s)`, 657 packages; `BUILD SUCCESSFUL` |
+| `20261221_093734_4d2f3f` | Probe of the packaged Showcase run (CSV profiler, no recorder) | ✅ paced and pooled: 0 frames over 25 ms; numbers in 08 |
+| `20261221_094030_6629ab` | Real-time capture, take 1 | ✅ recorded, not used (smoothed graph; 08) |
+| `20261221_094604_576146` | **Real-time capture, take 2** (`stat raw`) | ✅ the take in the videos |
+| `20261221_095007_225873` | **The 8 camera moves at 3840×2160, 4 temporal samples** (`render_shots.py shots`, 1,650 frames) | ⚠ S1, S2, S3 rendered (210 + 240 + 180 frames in 56 min: 4.5 to 6.5 s per frame), then stopped by hand at the start of S4: all eight at that rate would have taken about 2 hours, over the brief's 75-minute budget. Recorded as `failed` (exit 1) because it was stopped |
+| `20261221_104739_8eb551` | Sequences rebuilt with the preset `CFG_FinalFast` (2 samples) | ✅ |
+| `20261221_104803_d502a4` | S4, S5, S6, S8 with `CFG_FinalFast` | S4 and S5 rendered (2.2 and 2.7 s per frame); stopped mid-S6 when the owner paused the work (11:15), so the queue has no end record for it. S6 and S8 were rendered again below, S4 too after a look at its frames |
+| `20261221_135944_fa3b8c` | Sequences rebuilt with the preset `CFG_Final8` (8 samples) | ✅ 0 errors |
+| `20261221_140014_b21d50` | **S6 and S7, `CFG_FinalFast`** | ✅ 180 + 240 frames in 991 s (1.75 and 2.0 s per frame) |
+| `20261221_141645_6cfed0` | **S8, `CFG_Final`** | ✅ 180 frames in 847 s (4.1 s per frame) |
+| `20261221_143100_a228a4` | **S4 again, `CFG_Final8`** | ✅ 210 frames in 1,571 s (7.0 s per frame). The three jobs above took 57 minutes together. None of the four render logs after 09:35 has the lantern-glass warning |
+| `20261221_145732_1603cd` | `make_videos.py cinematic` (ffmpeg only, queued because it is CPU-heavy) | ✅ but 58.2 s: a hand-summed trim of `CUT` was wrong. Replaced by the next job |
+| `20261221_150010_78449d` | **`make_videos.py cinematic`**, the final cut | ✅ 63.2 s in 118 s of encoding |
+| `20261221_125950_3d5beb`, `20261221_130834_6b2cf7` | Editor and game build after the last director change (commit `9efc960`: `sp.Enabled` restored and a pending wave cancelled on `EndPlay`, no idle tick) | ✅ `SPShowcaseDirector.cpp` compiled in both, 0 errors, 0 warnings |
+| `20261221_132719_e40ce5` | **All automation tests after the Showcase work** (`Tools\run_tests.py --expect 40`, on `9efc960`) | ✅ 40 passed, 0 failed |
+| `20261221_140028_2d793c` | **Packaged smoke of the unchanged bench package** (`Tools\smoke_game.bat packaged`, `Build\`) | ✅ exit 0 in 5.1 s; `SmokePackaged.log`: bench map `Template_Default` loaded in 0.10 s, clean exit, 0 `Error:` lines |
+
+### Checks on the bench path
+
+| Check | Result |
+|---|---|
+| `git diff` on `SpawnPacer/Config`, `SpawnPacer/SpawnPacer.uproject`, `SpawnPacer/Plugins` after the media work | Empty: no config, plugin list or plugin code changed |
+| The bench package `Build\` | Not rebuilt and not modified (its files keep their 2026-12-21 05:5x times from job `20261221_055346_c14c02`); the paks and the exe keep 05:52–05:54. The only newer files are the smoke run's log (`Build\SmokePackaged.log`) and what any run of the game writes to its own `Saved\` folder |
+| `Tools\package.bat` | One change: `-MapsToCook=/Engine/Maps/Templates/Template_Default` (`ProjectParams.cs:1193`), so a future bench package cooks its own map and never the git-ignored Showcase content. **Not exercised:** the bench package was not rebuilt with it in this project; the same flag was run in UE5-UpdateBudget's bench package (526 packages, as before) |
+| The project's cooked folder | `Saved\Cooked\Windows` now holds the Showcase cook. Any later `package.bat` run rewrites it; the bench package in `Build\` does not read it |
+| The 40 automation tests and the packaged smoke | The two rows above |
+
+### Media checks (measured on the files)
+
+| File | ffprobe | Checked |
+|---|---|---|
+| 12 stills, `Portfolio\Screenshots\Raw\01–12_*.png` | 3840×2160 PNG each | Looked at every one at 1920 px; no missing texture, no default material, nothing floating |
+| `SpawnPacer_Gameplay_1080p60.mp4` | H.264 High, 1920×1080, yuv420p, 60 fps, 3,600 frames, 60.000 s, AAC 48 kHz, 92.6 MB | SpawnPacer part: **0 repeated frames of 2,566**, longest run 0. Pacing-off part: 10 of 913 (its two bursts, held at their real 97 ms), longest run 5 (08). ffmpeg `mpdecimate` agrees: 2,508 of 2,508 frames of the SpawnPacer part kept |
+| `SpawnPacer_Cinematic_4K.mp4` | H.264 High, 3840×2160, yuv420p, 30 fps, 1,896 frames, 63.2 s, AAC 48 kHz, 176.8 MB | 60–68 s as the brief asks; `+faststart`. ffprobe shows no descriptive metadata (no title, author, comment or date): only the MP4's structural tags (handler names, brand, the generic encoder name `Lavc libx264`). ffmpeg `blackdetect` (0.1 s, pixel threshold 0.10): 0–3.27 s (the dark title card, its text is a small part of the frame) and 62.6–63.17 s (the closing fade). `freezedetect` (0.5 s): 0.93–3.23 s and 58.0–61.83 s, the two still cards. Nothing black or frozen inside the shots. Frames looked at: title, end card at full size, and eight frames between |
+| `Portfolio\Fiverr\` | 4 PNGs at 1024×768; `SpawnPacer_Fiverr.mp4` 1920×1080, 63.2 s, 47.7 MB; PDF 9 pages; title 46 characters, description 1,198 | `fiverr_kit.py check` prints `KIT OK`. The video: H.264 High, 30 fps, the same tags, and the same black and freeze spans as the master (cards and the closing fade only); two frames looked at |
+| Links and names | `check_links.py`: 0 problems; the banned-names search over the project (scratch folder included): 0 |
+
+### Weaknesses of the media, stated
+
+- **The scene's timings are not results** and are labelled illustrative everywhere they are visible.
+- **A wave is 400 actors, the bench's is 500**, and the scene's classes are a mix of crates, grunts and bosses without the bench's drones.
+- **The camera moves slow the arrival** with a 0.25 ms budget so that the order of arrival can be seen; at the real 2 ms budget and Movie Render Queue's 1/120 s clock step the wave would be in within a fraction of a second of film.
+- **The real-time picture is upscaled** by the engine's default (72.9 %, about 788 lines to 1080), and the cinematic's two real-time clips are upscaled again to 2160.
+- **The recorded game ran at 59.2 frames per second on average** with the recorder beside it, so the gameplay video is 1 % faster than real time.
+- **The film's render time went over the brief's 75-minute budget:** about 131 minutes of 4K rendering in all (56 for S1–S3 at 4 samples before the rate was measured, 18 for S4 and S5 at 2 samples, 57 for the final S4, S6, S7 and S8), because the per-frame cost was measured only after the first job had run for an hour. The kept frames are the ones listed above.
+- **When the pooled wave leaves (S7), faint warm patches stay on the sand for about 6 frames (0.2 s)** where the lanterns stood: Lumen's lighting history fading out. Real-time Lumen does the same; it was left in.
+- **SC2 stays not met.** Nothing in the media says otherwise: the annotated stills and the PDF say that simpler pacing reaches a similar worst frame.

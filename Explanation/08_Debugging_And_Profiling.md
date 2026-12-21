@@ -114,10 +114,11 @@ Media only. Nothing here is a headline measurement: the project's numbers come f
 
 | Check | Result |
 |---|---|
-| Format | H.264 High, 1920×1080, yuv420p, 60 fps constant, 3,600 frames, 60.000 s, AAC 48 kHz, 88 MB |
+| Format | H.264 High, 1920×1080, yuv420p, 60 fps constant, 3,600 frames, 60.000 s, AAC 48 kHz, 92.6 MB |
 | Captured frames | 3,901 in 66 s; 0 equal to the frame before |
 | **Repeated frames, SpawnPacer part** (paced + pooled, 16.2 s to 59 s) | **0 of 2,566 (0.0 %), longest run 0.** The limit was under 2 % with no run of 3 or more. Method: mean absolute difference of consecutive frames at 480×270 greyscale, repeat = under 0.1 (`measure_repeats.py`); the first and last second (the fades) are left out |
 | **Repeated frames, pacing-off part** (1 s to 16.2 s), reported separately | **10 of 913 (1.1 %), longest run 5:** the two recorded bursts. Each one's long frame stayed on screen for 97 ms and is held for 6 output frames (5 repeats). The label on screen says "the long frames are real" |
+| Second opinion: ffmpeg `mpdecimate` (default thresholds; it drops a frame that is nearly the same as the one kept before it) | SpawnPacer part (17.2 s to 59 s): **2,508 of 2,508 frames kept**. Pacing-off part (1 s to 16.2 s): 902 of 912 kept, the 10 dropped being the two held hitch frames. Same answer as `measure_repeats.py` |
 | Long frames with SpawnPacer on | None of 45 ms or more. The longest time any frame stayed on screen outside the two bursts was 37 ms |
 | Game pacing during the take | 54 to 61 new frames in every real second |
 | Real time against video time | The 3,590 game frames of the video took **60.62 s** to play and fill **60.00 s**: with the recorder running the game averaged 59.2 frames per second, so the video runs 1 % faster than real time. Stated here because a retimed file must say so |
@@ -132,4 +133,4 @@ Media only. Nothing here is a headline measurement: the project's numbers come f
 - When a pacing-off wave *leaves*, 400 actors are destroyed in one frame (44 ms in the probe). In the take those frames stayed on screen for less than the 45 ms hold threshold (the longest frame outside the two bursts: 37 ms), so each is shown as one frame. They fall inside the "pacing off" label.
 - The paced waves took 54 to 63 frames to arrive here. The bench's 56 frames is for another wave size on another map; that the two are close is a coincidence.
 
-**The cinematic** (`make_videos.py cinematic`) uses two clips of this same take (one burst, one paced wave), scaled up from 1920×1080 and captioned as real-time captures. Its other shots are Movie Render Queue renders at 3840×2160 with 4 temporal samples; in those the arrival is slowed for the camera with a 0.25 ms budget (05 S6), and the caption says so.
+**The cinematic** (`make_videos.py cinematic`) uses two clips of this same take (one burst, one paced wave), scaled up from 1920×1080 and captioned as real-time captures. Its other shots are Movie Render Queue renders at 3840×2160 with 2, 4 or 8 temporal samples, chosen per shot by looking at 4K frames at 100 % (05 S6; the list is in `Media\README.md`); in the arrival shots the arrival is slowed for the camera with a 0.25 ms budget (05 S6), and the caption says so.
