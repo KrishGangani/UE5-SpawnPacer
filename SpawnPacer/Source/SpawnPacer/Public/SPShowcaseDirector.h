@@ -211,7 +211,10 @@ private:
 	int32 WaveBatch = INDEX_NONE;
 	int32 ReleaseBatch = INDEX_NONE;
 
-	/** Real-time numbers of the wave that is entering (or the last one that did): for the log and the on-screen line. */
+	/** sp.Enabled as it was before this actor changed it (INDEX_NONE: never changed). EndPlay restores it. */
+	int32 EnabledAtStart = INDEX_NONE;
+
+	/** Frame-delta numbers (real time in a real-time run) of the wave that is entering (or the last one that did): for the log and the on-screen line. */
 	double EntryStartSeconds = 0.0;
 	double EntryMs = 0.0;
 	double EntryWorstFrameMs = 0.0;

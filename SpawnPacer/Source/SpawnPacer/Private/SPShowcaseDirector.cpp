@@ -67,17 +67,27 @@ void ASPShowcaseDirector::BeginPlay()
 	Pacer = GetWorld()->GetSubsystem<USpawnPacerSubsystem>();
 	if (!Pacer)
 	{
+		SetActorTickEnabled(false);
 		return; // not a game world: nothing to run
 	}
 	BuildLayout();
 	UE_LOG(LogSPShowcase, Display, TEXT("Showcase: %d of %d places (seed %d), start mode %s, %d waves per mode after %d warm-up waves."),
 		Spots.Num(), WaveSize, Seed, SPShowcase::ModeName(StartMode), WavesPerMode, WarmupWaves);
+	if (Spots.IsEmpty())
+	{
+		SetActorTickEnabled(false);
+		return; // nothing to bring in: no tick, and sp.Enabled is left alone
+	}
 
 	// The benchmark's own split rules (SPBenchmarkSubsystem.cpp, SPS): a grunt's BeginPlay work may land in a later frame
 	// than its registration; a boss's 23 parts register one per job.
 	Pacer->SetClassRule(ASPGrunt::StaticClass(), ESpawnPacerSplitMode::Deferred);
 	Pacer->SetClassRule(ASPBoss::StaticClass(), ESpawnPacerSplitMode::PerComponent);
 	BatchCompleteHandle = Pacer->OnBatchComplete.AddUObject(this, &ASPShowcaseDirector::HandleBatchComplete);
+	if (const IConsoleVariable* Enabled = IConsoleManager::Get().FindConsoleVariable(TEXT("sp.Enabled")))
+	{
+		EnabledAtStart = Enabled->GetInt(); // ApplyMode changes it for the whole process; EndPlay puts it back
+	}
 	ApplyMode(ModeOfCycle(0));
 }
 
@@ -86,6 +96,14 @@ void ASPShowcaseDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (Pacer)
 	{
 		Pacer->OnBatchComplete.Remove(BatchCompleteHandle);
+		Pacer->CancelBatch(WaveBatch); // a wave still arriving would arrive undressed, with nobody left to release it
+	}
+	if (EnabledAtStart != INDEX_NONE)
+	{
+		if (IConsoleVariable* Enabled = IConsoleManager::Get().FindConsoleVariable(TEXT("sp.Enabled")))
+		{
+			Enabled->Set(EnabledAtStart, ECVF_SetByCode); // the cvar outlives this world (an editor session after PIE)
+		}
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -223,8 +241,10 @@ void ASPShowcaseDirector::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// Real time, not world time: a hitch is a long real frame. This frame's delta is the length of the frame before it,
-	// so the frame a wave completed in is seen one tick later (the tail frame).
+	// The application's frame delta, not the world's (which is clamped and scaled): in a real-time run it is the real
+	// length of a frame, and a hitch is a long real frame. With a fixed time step (Movie Render Queue, -benchmark) it is
+	// the fixed step, so the number means something only in a real-time run. This frame's delta is the length of the
+	// frame before it, so the frame a wave completed in is seen one tick later (the tail frame).
 	if (bEntering || bEntryTail)
 	{
 		EntryWorstFrameMs = FMath::Max(EntryWorstFrameMs, FApp::GetDeltaTime() * 1000.0);
