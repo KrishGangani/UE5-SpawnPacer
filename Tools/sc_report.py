@@ -16,6 +16,10 @@ Writes Benchmarks/Summaries/<BATCH>_sc.md with, per configuration (median across
   * the worst frame of each wave's spawn span (WaveRequested to WaveComplete, both included), from FrameTime read one
     row late (01b B-7): the fixed 4 s W window of csv_stats.py ends before a large paced wave is complete, this doesn't;
     a run's value is its worst wave;
+  * for runs of more than 12 waves (the stability batch): latency, the longest wave, spawn work and the worst frame
+    again, the idle frame time before a wave, and SpawnPacer's work frames with those over 1.10 x budget, for four
+    parts of the run's waves in order (the first 10, the rest of the first third, the middle third, the last third),
+    so a start-up ramp or a drift across a long run shows;
   * SC6 and stability: PhysicalUsedMB and LLM/TrackedTotal (when captured with -LLM): median over the PRE window, and over
     the live span (from 1 s after WaveComplete to DespawnRequested); per wave, so drift across waves shows.
 Every number is computed from the raw CSV; nothing is entered by hand. Frame rows follow csv_stats.py; FrameTime is
@@ -74,9 +78,17 @@ def analyse_run(path: str, config: str, realtime: bool = False) -> dict:
                 "span_max_ms": max((cells(header, r, "FrameTime") for r in lagged), default=None)}
         if paced:
             wave["utilisation"] = work / (len(span) * budget)
+            # This wave's cycle (up to the next wave's request): its SpawnPacer work frames, and those over 1.10 x budget.
+            cycle = data[start:requested[index + 1]] if index + 1 < len(requested) else data[start:]
+            worked = [w for w in (cells(header, r, work_column) for r in cycle) if w > csv_stats.ACTIVE_WORK_MS]
+            wave["work_frames"] = len(worked)
+            wave["over_frames"] = sum(1 for w in worked if w > csv_stats.BUDGET_TOLERANCE * budget)
         despawn = next((d for d in despawns if d > done), None)
         live = data[done + int(FPS):despawn] if despawn else []
         pre = data[max(0, start - int(FPS)):start]
+        # The frame time of the PRE second (rows one later, 01b B-7): the idle frame cost just before this wave.
+        idle = [cells(header, r, "FrameTime") for r in data[max(1, start - int(FPS) + 1):start + 1]]
+        wave["pre_frame_ms"] = statistics.median(idle) if idle else None
         for column, key in (("PhysicalUsedMB", "physical"), ("LLM/TrackedTotal", "llm")):
             wave[f"{key}_pre_mb"] = median_of(header, pre, column)
             wave[f"{key}_live_mb"] = median_of(header, live, column)
@@ -134,6 +146,31 @@ def report(batch: str) -> str:
                      f"{across(per_run('latency_ms'), 1)} | {across(per_run('work_ms'))} | "
                      f"{across(per_run('utilisation')) if runs[0]['paced'] else 'n/a'} | {across(per_run('request_ms'), 3)} | "
                      f"{across(per_run('span_max_ms', max))} |")
+
+    # A long (stability) run: the same numbers for four parts of its waves in order, so a start-up ramp or a drift shows.
+    long_runs = {config: runs for config, runs in groups.items() if min(len(r["waves"]) for r in runs) > 12}
+    if long_runs:
+        lines += ["", "## Drift across a long run (stability)", "",
+                  "Each run's waves in four parts (the first 10, the rest of the first third, the middle third, the last "
+                  "third): a run's value is the median over that part's waves (for the longest wave and the worst frame, the "
+                  "largest; for the frame counts, the sum); then the median across runs [min-max]. Idle frame time: the "
+                  "median FrameTime of the second before a wave's request.", "",
+                  "| Config | Waves | Latency, frames | Longest wave, frames | Spawn work per wave, ms | "
+                  "Worst frame of the spawn span, ms | Idle frame time, ms | SpawnPacer work frames | Of them over 1.10 x budget |",
+                  "|---|---|---|---|---|---|---|---|---|"]
+        for config, runs in sorted(long_runs.items()):
+            count = min(len(r["waves"]) for r in runs)
+            third = count // 3
+            for first, last in ((0, 10), (10, third), (third, 2 * third), (2 * third, count)):
+                part = slice(first, last)
+                def of_part(key: str, reduce=statistics.median) -> list[float | None]:
+                    values = [[w[key] for w in r["waves"][part] if w.get(key) is not None] for r in runs]
+                    return [reduce(v) if v else None for v in values]
+                lines.append(f"| {config} | {first + 1}-{last} | {across(of_part('latency_frames'), 1)} | "
+                             f"{across(of_part('latency_frames', max), 0)} | "
+                             f"{across(of_part('work_ms'))} | {across(of_part('span_max_ms', max))} | "
+                             f"{across(of_part('pre_frame_ms'))} | {across(of_part('work_frames', sum), 0)} | "
+                             f"{across(of_part('over_frames', sum), 0)} |")
 
     lines += ["", "## SpawnPacer frames (SC3, SC7)", "",
               "| Config | Frames with spawn work (sum) | At or under 1.10 x budget | Share | Forced frames (sum) | "

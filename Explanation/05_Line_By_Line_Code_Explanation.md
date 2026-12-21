@@ -12,7 +12,11 @@
 | F | S5 (subsystem + staged spawn) | `SpawnPacerSubsystem`, `Tests\SpawnPacerTestTypes`, `Tests\SpawnPacerTestFlags.h`, `Tests\SpawnPacerSubsystemTests.cpp`; SPS in `SPBenchmarkSubsystem`; `Tools\csv_stats.py` and `run_bench.py` additions |
 | G | S6 (per-component split) | `SpawnCostModel` (families), `SpawnPacerSubsystem` (PerComponent), `Tests\SpawnPacerTestTypes` (parts actor), the S6 tests; `-SPBossSplit` in `SPBenchmarkSubsystem`; the ablation configurations in `Tools\run_bench.py` |
 | H | S7 (pool + reset contract) | `SpawnPacerPoolable.h`; the pool in `SpawnPacerSubsystem`; `ASPWaveActor` as a poolable; SPP in `SPBenchmarkSubsystem`; the pool tests |
-| I | S8, partial (reset verifier) | `SpawnPacerResetVerifier.h` / `.cpp`; its hook in `SpawnPacerSubsystem`; the verifier test |
+| I | S8 (reset verifier) | `SpawnPacerResetVerifier.h` / `.cpp`; its hook in `SpawnPacerSubsystem`; the verifier test |
+| J | S8, finished in Stage A (soak) | `SPLeakyGrunt.h` / `.cpp`; `SimulateUse` / `ResetGameplayState` in `SPWaveBrainComponent`; `ASPWaveActor::OnPoolReleased`; the soak mode in `SPBenchmarkSubsystem`; `Tools\run_soak.py` |
+| K | S9, Stage A (settings, cvars, Blueprint) | `SpawnPacerSettings.h`; `SpawnPacerCore.Build.cs`; settings, cvars, pass-through, Blueprint API and debug line in `SpawnPacerSubsystem` |
+| L | Phase 7 and 8 tools, Stage A | `Tests\SpawnPacerTestWorld.h`, `Tests\SpawnPacerVerifierTests.cpp`, `Tests\SpawnPacerSurfaceTests.cpp`, `Tests\SpawnPacerEdgeCaseTests.cpp`, test-type additions; `TimedRequest` and metadata in the director; `Tools\run_bench.py`, `csv_stats.py`, `sc_report.py` additions |
+| M | Phase 8–10 tools and the Phase 9 fix, Stage A | `Tools\insights_export.py`, `Tools\make_charts.py`; the snapshot-lifetime fix is in I2 and its test in L2 |
 
 ---
 
@@ -408,7 +412,7 @@ Copied from UE5-UpdateBudget's `run_bench.py` and adapted. What changed, and why
 | `MayStartAnother(ItemsThisFrame, FrameStartCycles)` | The **only** difference between the paced baselines. B1: `ItemsThisFrame < CountCap`. B2: elapsed `< BudgetMs`, checked **before** each item, so the item that starts just under the limit runs to completion: the overrun under test (H4), exactly like Mass and SpawnBudget (01b §5). B0 and B3: always (the whole wave in one frame) |
 | `RunFrame(World)` | `Live.Reserve(...)` once; `Start = Cycles64()`; bring in pending entries while `MayStartAnother`; then, if a despawn is requested, take out live actors under the **same** frame limit; `WorkMs` from the same clock as SpawnPacer (06 §12) |
 | CSV stats, once per frame | `SPBaseline/WorkMs`; `Added` and `Removed` (spawned or taken from the pool; destroyed or parked: one meaning in every baseline, so B3 doesn't report parked actors as "destroyed", code review); `Live`; for B1 also `ConstructMs` and `FinishMs` |
-| `BringIn` for B3 | `TakeFromPool(Class)`; then `SetActorTransform(..., ETeleportType::ResetPhysics)` (06 §16), un-hide, re-enable collision and the actor tick, `PrepareForReuse()` (the user callback, D2), then `NotifyReady()`: a reused actor doesn't run BeginPlay again, so the pool reports it ready itself. **On a pool miss it spawns**, as a competent pool does (code review) |
+| `BringIn` for B3 | `TakeFromPool(Class)`; then `SetActorTransform(RootTemplate * Entry.Transform, ..., ETeleportType::ResetPhysics)` (06 §16; the class's root template as in SpawnPacer's `Unpark`, 05 H2: Stage A fix, before which a reused B3 actor came back at scale 1, larger than in every other configuration, so B3's old batches rendered bigger actors), un-hide, re-enable collision and the actor tick, `PrepareForReuse()` (the user callback, D2), then `NotifyReady()`: a reused actor doesn't run BeginPlay again, so the pool reports it ready itself. **On a pool miss it spawns**, as a competent pool does (code review) |
 | `BringIn` for B0 / B2 / a B3 miss | Plain `SpawnActor`: construction, registration, construction script and BeginPlay all happen inside it |
 | `BringIn` for B1 | `SpawnActor` with `bDeferConstruction` = `SpawnActorDeferred` (`Classes/Engine/World.h:3851–3871`), then `FinishSpawning(Entry.Transform)` **in the same frame** (06 §15). Two `Cycles64` reads split the time into `ConstructMs` (construction + native component registration, `Actor.cpp:4333–4337`) and `FinishMs` (construction script, `InitializeComponents`, `PostInitializeComponents`, BeginPlay, `Actor.cpp:4415–4529`). That split is H1's first measurement, made before SpawnPacer exists |
 | `TakeFromPool(Class)` | Pops until a valid actor turns up: something else may have destroyed a parked one (Mass does the same, `MassActorSpawnerSubsystem.cpp:244–249`) |
@@ -701,7 +705,7 @@ All in the plugin, `Plugins\SpawnPacerCore\Source\SpawnPacerCore\`. Plain C++: n
 | `Release` job | Actor gone → `Dropped`; otherwise `Park` |
 | `Destroy` outcome | `Cancelled` if the request was cancelled, else `Completed`, or `Dropped` if its actor was already gone. A pre-warm with no room in its pool ends here as completed |
 | `Park(Actor)` | **Step 1:** `OnPoolReleased` if the class implements the interface (06 §30). **Steps 2–3:** `ClearAllTimersForObject` and `RemoveActionsForObject` for the actor **and every component**, unconditionally (06 §31; the engine clears none, 01b #11; latent removal takes effect at the next latent update); the actor's tick and every ticking component's tick remembered and switched off (`SetActorTickEnabled` touches only the actor, 01b #12). **Step 4:** collision and visibility off; moved to the park location with `ResetPhysics`; the frame recorded |
-| `Unpark(Parked, Transform)` | **Steps 1–3:** `SetActorTransform(…, ResetPhysics)`; collision and visibility **as the class default object has them**, i.e. as a fresh actor (code review: not as they were at release, when a dying enemy may have hidden itself); the remembered ticks back; **step 4:** `OnPoolAcquired`. The verifier (S8) comes between these and `Initialize` |
+| `Unpark(Parked, Transform)` | **Steps 1–3:** `SetActorTransform(RootTemplate * Transform, …, ResetPhysics)`, where `RootTemplate` is the class default object's root relative transform (`USceneComponent::GetRelativeTransform`): exactly how a fresh spawn places its root (`AActor::PostSpawnInitialize`, `Actor.cpp:4312–4321`, `MultiplyWithRoot`, the spawn default). Stage A fix, found by the clean-class soak: before it, a reused drone came back at scale 1 instead of its constructor's 0.3 (09, Mega-polish finish). A Blueprint class whose root comes from its construction script has no native root on its default object and gets the request's transform as it is (02 §13); collision and visibility **as the class default object has them**, i.e. as a fresh actor (code review: not as they were at release, when a dying enemy may have hidden itself); the remembered ticks back; **step 4:** `OnPoolAcquired`. The verifier (S8) comes between these and `Initialize` |
 | Telemetry | `AcquireMs`, `ReleaseMs`, `Parked` |
 
 ### H3. `ASPWaveActor` as a poolable, and SPP
@@ -731,7 +735,7 @@ All in the plugin, `Plugins\SpawnPacerCore\Source\SpawnPacerCore\`. Plain C++: n
 
 ---
 
-## Part I · Step S8 (partial): the reset verifier
+## Part I · Step S8: the reset verifier
 
 ### I1. `Public\SpawnPacerResetVerifier.h` / `Private\SpawnPacerResetVerifier.cpp`
 
@@ -740,7 +744,7 @@ All in the plugin, `Plugins\SpawnPacerCore\Source\SpawnPacerCore\`. Plain C++: n
 | `enum class ESpawnPacerLeakKind { ActorProperty, ComponentProperty, ComponentSet, Attachment, Delegate, Tick, LatentAction }` | SC5's six seeded kinds, plus latent actions (the pool clears them, so one would be a pool bug) |
 | `struct FSpawnPacerLeak { Kind; Where; Fresh; Now; }` | One difference, readable in a log |
 | `struct FSpawnPacerSnapshot` | `Properties` ("Actor.Name" or "Component.Name" → exported text), `DelegateProperties`, `Components` (name → class), `TickEnabled`, `AttachedActors`, `LatentActions` |
-| `IgnoredByDefault()` | `RelativeLocation`, `RelativeRotation`, `ComponentVelocity`: every reuse moves the actor (02 §11) |
+| `IgnoredByDefault()` | `RelativeLocation`, `RelativeRotation`, `ComponentVelocity`: every reuse moves the actor (02 §11). `RelativeScale3D` added in Stage A: scale is part of a request's transform too. It was added **after** the clean soak flagged every reused root's scale, which was a real placement defect (fixed in `Unpark`, covered by `ReusedActorIsPlacedAsAFreshSpawn`), not something the verifier should compare |
 | `Capture(Actor, ExtraIgnored)` | For the actor and each component: every `UPROPERTY` through `TFieldIterator<FProperty>` and `ExportTextItem_InContainer` (06 §33), except the ignored names; delegate properties remembered; then the structure. A class's per-spawn parameters are passed as `ExtraIgnored` |
 | `Compare(Fresh, Now, OutLeaks)` | Structure first (an added or removed component is one leak; attachments; latent actions; tick states), then every property both snapshots have: a delegate → `Delegate`, an `Actor.` key → `ActorProperty`, else `ComponentProperty` |
 
@@ -751,6 +755,186 @@ All in the plugin, `Plugins\SpawnPacerCore\Source\SpawnPacerCore\`. Plain C++: n
 | `SetVerifyReset(bool)`, `SetClassVerifierIgnore(Class, Names)` | Off by default: it exports every property as text, which suits a soak and is too slow for timing runs |
 | `Finished` lambda | With verification on, a pooled actor is snapshot once, the first time it finishes spawning, before `OnSpawned` hands it to anyone: "fresh" |
 | `Acquire` job | After `Unpark` and before `Initialize` (step 5 of 02 §11): capture, compare, count per kind (`GetResetLeaks`), broadcast `OnResetVerified(Actor, Leaks)`; the `ResetLeaks` CSV stat per frame |
+| `GetNumFreshSnapshots()`; `FreshSnapshots.Remove(Parked.Key)` in `SweepPool`; `FreshSnapshots.Remove(Actor)` before `Actor->Destroy()` in the `Destroy` job | **Phase 9 review fix.** A snapshot is keyed by `TObjectKey<AActor>`, which never matches a later object, so a stale entry was never *wrong*, only never freed: every pooled actor destroyed because its pool was full, or found destroyed in its pool, kept a few KB of text until the world ended. Now the snapshot goes with the actor wherever SpawnPacer sees the actor go. Not covered: a live pooled actor destroyed by gameplay outside SpawnPacer (02 §13). In timing runs (verifier off) the map is empty, and `Remove` on an empty map returns after its emptiness check, before any hashing (`Core/Public/Containers/SparseSet.h.inl:905–913`), so the earlier batches stay valid (09). The `Destroy` job removes the entry before it calls `Actor->Destroy()` and doesn't look at that call's result: see the stated weakness in 02 §13, item 16. `GetNumFreshSnapshots` exists for the test below and for debugging |
 | Test `VerifierFindsAPropertyLeftChanged` | The pool test actor's reflected `Uses`: a correct reset gives 0 leaks; a skipped one gives exactly 1 `ActorProperty` leak. It also shows that the test actor's engine properties (root, ticking component) don't differ after park and unpark |
 
-**Not built (S8's rest):** `ASPLeakyGrunt` and the director's soak mode (`-SPSoak`, `-SPSeedLeak`), and `Tools\run_soak.py`. Drafted, never compiled or run.
+S8's rest (the leaky class, the soak mode and its runner) was finished in Stage A: Part J.
+
+---
+
+## Part J · Step S8, finished (Stage A, 2026-12-18): the seeded-defect class and the soak
+
+### J1. `Public\SPLeakyGrunt.h` / `Private\SPLeakyGrunt.cpp`: a grunt that can forget one reset step
+
+| Line | What it does, and why |
+|---|---|
+| `DECLARE_DYNAMIC_MULTICAST_DELEGATE(FSPLeakyUsedEvent)` | A Blueprint-style event (06 §37). A dynamic delegate is a `UPROPERTY`, so a binding left on it is visible to the verifier; a native delegate would not be |
+| `UENUM() enum class ESPSeedLeak : uint8 { None, ActorProperty, ComponentProperty, ComponentSet, Attachment, Delegate, Tick }` | SC5's six seeded kinds (01 §6.4), by the names `-SPSeedLeak=` accepts. `UENUM` so the director can parse the name with `StaticEnum` (06 §29) |
+| `class ASPLeakyGrunt : public ASPGrunt` | The same enemy as the measured grunt (same components, same brain), so its reset is the real one, plus the parts a release can forget. It is never part of a timed wave |
+| `static ESPSeedLeak SeededLeak` | Which step this run's releases skip. Static: one value per process, set once by the director before any actor exists. Alternative: a property per instance; rejected, the soak wants every leaky grunt to leak the same way |
+| Constructor: `GetBrain()->PrimaryComponentTick.bCanEverTick = true; bStartWithTickEnabled = false` | The measured brain never ticks (it thinks on a timer). Here it may tick but starts off, so "tick switched on during use and left on" is a defect that can happen |
+| `SimulateUse()` | One life: the brain's own use (damage, a think, a use timer: J2), `++Uses` (an actor property), `OnUsed.AddUniqueDynamic` (a delegate binding; unique so a leaked binding isn't duplicated every life), the brain's tick on, a new `USceneComponent` attached to the root, registered and added as an instance component (06 §42), and a plain `AActor` given a scene root and attached with `KeepWorldTransform` (a carried item) |
+| `OnPoolReleased_Implementation()` | Reads the used health, calls `Super` (the measured grunt's correct reset, J2), then undoes each change **except the seeded one**: `ComponentProperty` puts the used health back with `ApplyDamage` (as if the brain had never been reset); every other kind simply skips its own undo step |
+| `UPROPERTY(BlueprintAssignable, Category = "SpawnPacer Demo") FSPLeakyUsedEvent OnUsed; UFUNCTION() void HandleUsed() {}` | The event and the function bound to it. `HandleUsed` must be a `UFUNCTION`: dynamic delegates bind by name |
+| `UPROPERTY(VisibleInstanceOnly) int32 Uses` | The actor property. `VisibleInstanceOnly`: shown in the details panel of a placed instance, never editable |
+| `TWeakObjectPtr<USceneComponent> UseMarker; TWeakObjectPtr<AActor> AttachedMarker` | Plain members, not `UPROPERTY`: the verifier must see the component and the attachment themselves, not a pointer to them that would also change. Weak, because neither keeps the other alive |
+
+### J2. The measured classes' reset: `SPWaveBrainComponent`, `SPWaveActor`
+
+| Line | What it does, and why |
+|---|---|
+| `SimulateUse()` | `ApplyDamage(UseDamage = 10)`, one `Think()` (ammo, state, think count), and a one-shot timer `UseTimer` of `UseTimerSeconds = 0.1 s` bound to `OnUseTimer`. A member function, not a lambda: `ClearAllTimersForObject` finds a timer by its delegate's object (`TimerManager.cpp:463–488`), which a member binding always reports |
+| `ApplyDamage(float)` | Health only; used by `SimulateUse` and by the leaky grunt's `ComponentProperty` defect |
+| `ResetGameplayState()` | Health, ammo, state and think count back to the class default object's values. Every wave class shares the brain's defaults (their constructors set only `BeginPlayWorkScale` and `bThinks`, which never change during a life) |
+| `OnUseTimer()` → `++UseTimerFires` | Can only run if a release left this life's timer armed. `UseTimerFires` is a plain member on purpose: it is the soak's instrument, and the verifier must not count it as state |
+| `ASPWaveActor::OnPoolReleased_Implementation()` | `PrepareForParking()` (stop thinking) then `Brain->ResetGameplayState()`. Moved out of the header because it now does two things. The B3 baseline pool calls only `PrepareForParking` and does **not** reset gameplay state, on purpose: B3 is "a simple pool", and its benchmark never reuses state |
+
+### J3. The soak mode in `SPBenchmarkSubsystem`
+
+| Line | What it does, and why |
+|---|---|
+| `-SPSoak=N`, `-SPSeedLeak=Kind` | `FRunSettings::SoakAcquires` (0 = a normal wave run) and `SeedLeak` (default `None`) |
+| `StartSoak(World)` | Validates the kind through `StaticEnum<ESPSeedLeak>` (an unknown name quits with the invalid-run code), sets `ASPLeakyGrunt::SeededLeak`, sets the pacer's budget to `SoakBudgetMs` = 1,000 ms (correctness, not pacing: every step completes in one frame once keys are warm), turns the verifier on, listens to `OnResetVerified`, and for each of five classes (drone, crate, grunt, boss, leaky grunt) sets a pool cap of `SoakPerClass` = 10 and pre-warms 10. The fresh snapshots are taken at that pre-warm, before any use |
+| `TickSoak()` | Waits while anything is pending, then alternates two steps. **Acquire:** if `SoakAcquired` reached N, write the report and finish; else request all 50 actors at grid positions (each `OnSpawned` adds it to `SoakLive` and counts an acquire). **Use:** for each live actor, `SimulateUse` (leaky or measured), remember it as used, and `RequestRelease` it |
+| `HandleResetVerified(Actor, Leaks)` | Counts every verified acquire and every leak per "class,kind". A seeded defect counts as **injected** when the actor is a leaky grunt that has been used at least once; as **detected** when that acquire's leaks include the seeded kind. The first 20 leak details are logged at `Display` (a seeded run is meant to find leaks; the report is the verdict) |
+| `WriteSoakReport()` | Sums `GetUseTimerFires()` over every `ASPWaveActor` (`TActorRange`, 06 §41) and writes `Saved/SPRuns/<RunTag>_soak.csv`: a `#` header, then `acquired,verified,injected,detected,actors,use_timer_fires` and one row, then `class,kind,leaks` rows |
+| `Tick`: `case ERunPhase::Soak: TickSoak(); return;` and the run report written only when `SoakAcquires == 0` | A soak run never writes a wave report |
+
+### J4. `Tools\run_soak.py`
+
+| Line | What it does, and why |
+|---|---|
+| `KINDS`, `MEASURED_CLASSES`, `LEAKY_CLASS`, `ARGS` | The seven runs (clean + six kinds); the four classes that must stay clean in every run; a small window (640×360), fixed step, no sound, no trace, `-SPExit` |
+| `read_report` | Parses the soak CSV (skipping `#` lines): totals line, then the leak rows |
+| `verdict(kind, report, target)` | SC5 for one run: at least `target` acquires, **every** acquire verified; 0 use-timer firings; 0 leaks on the measured classes; the clean run 0 leaks anywhere (the false-positive test); a seeded run injected at least once and detected in every injected acquire. Other kinds found on the leaky grunt are reported, not failed (an added component also changes `InstanceComponents`, 06 §42) |
+| `main` | Runs each kind as its own game process through `run_and_reap` (timeout, process-tree kill), copies the log and moves the report into `Benchmarks\Raw` as `<batch>_<Kind>_soak.csv`, never overwriting; writes `<batch>_summary.md`; exit 1 if any run failed. Not pinned and not interleaved: it measures correctness, not time |
+
+---
+
+## Part K · Step S9 (Stage A, 2026-12-18): settings, console variables, Blueprint surface
+
+### K1. `Public\SpawnPacerSettings.h`
+
+| Line | What it does, and why |
+|---|---|
+| `#include "Engine/DeveloperSettings.h"` | The base class (06 §34) |
+| `UENUM(BlueprintType) enum class ESpawnPacerSplitMode : uint8 { Whole, Deferred, PerComponent }` | **Moved here** from `SpawnPacerSubsystem.h` (02 §15): the settings need it, and the subsystem header includes the settings header, not the other way round. `BlueprintType` so Blueprint and the settings UI can show it |
+| `USTRUCT(BlueprintType) struct FSpawnPacerClassRule` | One class's rule. A struct so a designer edits a list of rules, one row per class |
+| `TSoftClassPtr<AActor> Class` | Soft: listing a Blueprint class doesn't load it at engine start (06 §35). The rule applies to the exact class, not subclasses, as the subsystem's maps do |
+| `ESpawnPacerSplitMode SplitMode = Whole` | The safe default |
+| `int32 PoolCap = 0` with `ClampMin = "0"` | 0 = not pooled. `int32`: a count; the editor won't let it go negative |
+| `TArray<FName> VerifierIgnore` | Per-spawn parameters the verifier must not compare (02 §11). `FName`: property names are `FName`s |
+| `UCLASS(MinimalAPI, config = Game, defaultconfig, meta = (DisplayName = "Spawn Pacer"))` | Saved to `DefaultGame.ini`, shown as "Spawn Pacer" (06 §34). `MinimalAPI`: other modules may get the class (`GetDefault`, `StaticClass`) without every member exported; nothing outside the plugin calls its functions |
+| `UPROPERTY(config, EditAnywhere, Category = "Budget", meta = (ClampMin = "0")) float BudgetMs = 2.f` | The per-frame budget. `float` in settings (the editor's number widget), `double` inside the subsystem. 2 ms: the value the benchmarks use (01 §6.1) |
+| `float DeviationMultiplier = 2.f` | K (02 §7); 2 is the Phase 3 choice. The Stage A K sweep found that K barely matters at this workload (0 to 4: all meet SC3, latency 55 to 60 frames), and the default was kept rather than tuned to the benchmark (11 §1) |
+| `bool bVerifyReset = false` | Off: the verifier exports every property as text on every acquire |
+| `TArray<FSpawnPacerClassRule> ClassRules` | The rules |
+| No `.cpp` | Nothing to implement: the reflection code UHT generates is all the class needs |
+
+### K2. `SpawnPacerSubsystem.h` / `.cpp`: settings, cvars, pass-through, Blueprint API, debug line
+
+| Line | What it does, and why |
+|---|---|
+| `SpawnPacerCore.Build.cs`: `"DeveloperSettings"` in `PublicDependencyModuleNames` | Public, because a public header (`SpawnPacerSettings.h`) derives from `UDeveloperSettings` |
+| `static TAutoConsoleVariable<int32> CVarSpawnPacerEnabled(TEXT("sp.Enabled"), 1, …, ECVF_Default)` | 1 = paced, 0 = **pass-through**. `ECVF_Default`, not `ECVF_Cheat`: a cheat variable can't be set from an ini or the command line, which the pass-through benchmark needs (06 §36) |
+| `CVarSpawnPacerBudgetMs("sp.BudgetMs", -1.f)` | < 0 = use the subsystem's own budget; ≥ 0 overrides it live |
+| `CVarSpawnPacerVerifyReset("sp.Pool.VerifyReset", -1)` | −1 = the subsystem's switch; 0 / 1 force it off / on |
+| `CVarSpawnPacerDebug("sp.Debug", 0)` | 1 = one on-screen status line per frame |
+| `Initialize` → `ApplySettings()` | Once per world, so a run can't change halfway through (the cvars still can) |
+| `ApplySettings()` | `GetDefault<USpawnPacerSettings>()`; `SetBudgetMs`; `CostModel.SetDeviationMultiplier(max(0, K))`; `bVerifyReset`; for each rule `Rule.Class.LoadSynchronous()` (06 §35): unresolved → a warning and the rule is skipped; else `SetClassRule`, `SetClassPoolCap` if > 0, `SetClassVerifierIgnore` if any names. One log line states what was applied, so a run's log shows its configuration |
+| `GetBudgetMs()` | The cvar if ≥ 0, else the member. `UFUNCTION(BlueprintPure)` |
+| `IsVerifyingReset()` | The cvar if ≥ 0, else the member. Used where the verifier is consulted (the fresh snapshot in `Finished`, the check in `Acquire`) |
+| `static IsPacingEnabled()` | `sp.Enabled != 0`. Static: the switch is process-wide |
+| `RunFrame`: `PeekHead` / `RunHead` lambdas, then `if (IsPacingEnabled()) LastFrameStats = FSpawnPacerScheduler::RunFrame(...)` | Unchanged policy (02 §2) |
+| `else { LastFrameStats = {}; while (Head = PeekHead()) { Measured = RunHead(); CostModel.Observe(*Head, Measured); SpentMs += Measured; ++Jobs; } }` | **Pass-through**: every job that reaches the head runs now, unbudgeted, in request order. The model keeps learning, so switching pacing back on doesn't start cold. Still staged: a Deferred or PerComponent request runs all its stages in the same frame. This is the "SpawnPacer off" comparison of SC7 |
+| `if (CVarSpawnPacerDebug.GetValueOnGameThread() > 0) ShowDebugLine();` | After telemetry, outside `WorkMs` |
+| `ShowDebugLine()` | "SpawnPacer paced / pass-through: spent / budget ms (predicted), jobs (forced, cold), pending, parked", orange when over the budget, via `AddOnScreenDebugMessage` keyed by the subsystem's unique id (06 §39) |
+| `DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSpawnPacerBatchCompletedEvent, int32, BatchId)` and `…_TwoParams(FSpawnPacerActorSpawnedEvent, AActor*, Actor, int32, BatchId)` | The Blueprint events (06 §37). The native `OnBatchComplete` stays for C++ (cheaper; takes lambdas) |
+| `UPROPERTY(BlueprintAssignable) OnBatchCompleted; OnActorSpawned;` | Broadcast in `RunFrame` after the native one, and from Blueprint spawn requests' `OnSpawned`. `Deinitialize` clears both |
+| `UFUNCTION(BlueprintCallable) CreateBatch, RequestRelease, CancelBatch, SetClassRule, SetClassPoolCap, Prewarm, SetBudgetMs`; `BlueprintPure GetNumParked, GetNumPending, GetBudgetMs` | The Blueprint surface (06 §38). Default arguments (`Priority`, `BatchId = -1`) become the nodes' defaults. `-1` written out instead of `INDEX_NONE` because UHT needs a literal |
+| `RequestSpawnFromBlueprint(Class, Transform, Priority, BatchId)` (`DisplayName = "Request Spawn"`) | `RequestSpawn` takes an rvalue `FSpawnPacerSpawnParams` with `TFunction` callbacks, which Blueprint can't express. This wrapper fills the params and sets `OnSpawned = [this, BatchId](AActor& Actor) { OnActorSpawned.Broadcast(&Actor, BatchId); }`. Capturing `this` is safe: the request lives in this subsystem's own queues, which `Deinitialize` empties. Blueprint gets the actor through the event, not a callback |
+
+---
+
+## Part L · Phase 7 tests and Phase 8 tools (Stage A, 2026-12-18)
+
+### L1. Test support: `Tests\SpawnPacerTestWorld.h`, test-type additions
+
+| Line | What it does, and why |
+|---|---|
+| `SpawnPacerTestWorld.h` | `FTestPacerWorld`, `FBatchLog`, `ModeName`, `CountRegistered`, and (moved from the pool tests) `SpawnPooled`, `ReleaseAll`, `FCountingLatentAction`, in namespace `SpawnPacerSubsystemTests`. Extracted from `SpawnPacerSubsystemTests.cpp` so the three new test files share them instead of copying. `inline` because the header is included by several `.cpp` files (one definition rule) |
+| `ASpawnPacerTestPoolActor`: `UPROPERTY() FSpawnPacerTestUsedEvent OnUsed; UFUNCTION() void HandleUsed() {}` | A dynamic delegate the verifier test can leave bound |
+| `ASpawnPacerTestPoolActor`: `static constexpr double RootScale = 0.5`, set on the root in the constructor | A class-level scale, as the demo enemies have, so the placement test can see whether a reuse keeps it |
+| `SpawnPacer.Pool.ReusedActorIsPlacedAsAFreshSpawn` (in `SpawnPacerSubsystemTests.cpp`) | A request rotated 45° and scaled 2: the fresh actor's root scale is 2 × 0.5 = 1; after release and a second identical request, the **same** actor is back with the same location, rotation and scale |
+| `USpawnPacerTestListener : UObject` with `UFUNCTION() HandleBatchCompleted(int32)` and `HandleActorSpawned(AActor*, int32)` | Stands in for a Blueprint graph: bound by function name, it records what the subsystem's Blueprint events deliver |
+
+### L2. `Tests\SpawnPacerVerifierTests.cpp` and `Tests\SpawnPacerSurfaceTests.cpp`
+
+| Test | What it proves |
+|---|---|
+| `SpawnPacer.Verifier.FindsEveryLeakKind` | On a spawned pool test actor (verifier called directly, so each kind is isolated from the pool): fresh against itself 0 leaks; a move 0 leaks (transform ignored); then each change in turn is found as its kind and undone: `Uses` → ActorProperty; `Ticker->ComponentTags` → ComponentProperty; a registered instance component → ComponentSet (also `InstanceComponents` → ActorProperty); an attached actor → Attachment (also the root's `AttachChildren` → ComponentProperty); `OnUsed` bound → Delegate; the ticker's tick off → Tick. After every undo: **0 leaks** (no false positive). Last, a latent action → LatentAction (not undone: its removal is queued, 06 §31). Every leak found is logged with its fresh and current text |
+| `SpawnPacer.Verifier.IgnoresTheClassRuleNames` | With `Uses` as a per-spawn name: changing it is not a leak; a component property still is (exactly one) |
+| `SpawnPacer.Verifier.SnapshotsGoWithTheirActors` | Phase 9 review: cap 1, verifier on, 2 pooled actors → 2 snapshots; release both → 1 parked, 1 destroyed (pool full) → **1** snapshot (2 before the fix); destroy the parked one behind the pool's back and request one more → the sweep drops its snapshot and the new actor adds its own → **1** |
+| `SpawnPacer.Settings.RoundTripThroughIni` | A transient settings object with non-default values and one class rule is saved to `Saved/SpawnPacerTests/SettingsRoundTrip.ini` (`SaveConfig(CPF_Config, File, GConfig, false)`: not copied to the defaults), the file is read back as text (logged, section name checked), and a second object loaded from it (`LoadConfig`, 06 §40) has every value, including the rule's soft class, enum, cap and name list. The file is deleted at the end (`ON_SCOPE_EXIT`) |
+| `SpawnPacer.Settings.ReachTheSubsystem` | The **mutable** settings default is changed (and restored by `ON_SCOPE_EXIT`): budget 4, K 3, verify on, PerComponent for the parts actor, pool cap 3 for the pool actor, and a rule for a class that doesn't exist. A new world's subsystem then reports budget 4 and K 3, is verifying, clamps a pre-warm of 10 to 3; and at budget 0 a parts actor is not finished after one job (split), but finishes later. The missing class logs the engine's "Failed to find object" and our "can't be found" warnings, both declared expected (06 §44) |
+| `SpawnPacer.Settings.ConsoleVariablesWorkLive` | `FScopedCVar` sets a variable with `ECVF_SetByCode` and restores it. `sp.BudgetMs 7` → 7, `-1` → the subsystem's 2. With a warm class at budget 0: paced = 1 job in a frame; `sp.Enabled 0` → the other 19 in the next frame, nothing pending. `sp.Pool.VerifyReset` 1 / 0 / −1 overrides both ways and gives the switch back. `sp.Debug 1` → frames still run |
+| `SpawnPacer.Blueprint.ApiWorksThroughReflection` | The listener is bound to both events by name (`FScriptDelegate::BindUFunction`). `CreateBatch`, `RequestSpawnFromBlueprint` (×3) and `GetNumPending` are found by name, checked for `FUNC_BlueprintCallable` / `FUNC_BlueprintPure`, and called with `ProcessEvent` on a `FStructOnScope` frame (06 §38): the batch id comes back, each request is accepted, 3 are pending; after draining, `OnActorSpawned` fired once per actor with the batch id, and `OnBatchCompleted` once. This is the Blueprint VM's call path; a Blueprint asset in PIE was not used (no asset, and PIE needs the editor UI; 09) |
+| `Param<T>(Frame, Name)` | A parameter of the frame as its declared native type; `check`s the property exists and has that size, so a renamed parameter fails loudly |
+
+### L3. `Tests\SpawnPacerEdgeCaseTests.cpp` (03, Phase 7)
+
+| Test | What it proves |
+|---|---|
+| `SpawnPacer.EdgeCases.EmptyBatchAndSingleRequest` | An empty batch completes at the next SpawnPacer frame (once); a one-request batch spawns and completes in the first frame; neither completes twice |
+| `SpawnPacer.EdgeCases.TinyBudgetStillProgresses` | 30 per-component parts actors at a 0.1 ms budget: all spawn, **no frame without a job**, and over-budget first jobs are counted as forced (09: 35 frames, 11 forced jobs) |
+| `SpawnPacer.EdgeCases.AllColdClasses` | Three never-seen classes at a 100 ms budget: one job per frame, each cold, for three frames; once measured, the same three in one frame |
+| `SpawnPacer.EdgeCases.ExhaustedPoolFallsBackToSpawning` | Cap 2, pre-warmed; 5 requests: 2 reused (acquired once), 3 new (never parked), pool empty |
+| `SpawnPacer.EdgeCases.WorldEndsWithParkedAndHalfSpawned` | 4 parked actors and a half-spawned per-component actor when the world ends; after `CollectGarbage`, `TWeakObjectPtr::Get(true)` is null for all 5: nothing of that world stays in memory |
+
+### L4. Director and tools for Phase 8
+
+| Line | What it does, and why |
+|---|---|
+| Director: `-SPDeviationK=K` | For pacer configs, `GetCostModel().SetDeviationMultiplier(K)` before the run (the K sweep); recorded as `SPDeviationK` metadata |
+| Director: `TimedRequest(TFunctionRef<void()>)` | Times the call that makes a wave's (or a despawn's) requests and publishes it as `SPBench/RequestMs` on that frame: the cost SpawnPacer adds **outside** its budget (queuing 500 requests), part of SC7 |
+| Director: `CSV_METADATA("SPPacing", "on" / "pass-through" / "n/a")` | Which mode a capture measured; the pass-through config sets `sp.Enabled 0` with `-ini:Engine:[ConsoleVariables]:sp.Enabled=0` (06 §36), and the metadata proves it took effect |
+| `run_bench.py` new configs | Budget sweep `B2_1ms`, `B2_4ms`, `SPS4ms`, `SPP1ms`, `SPP4ms` (`SPS1ms` existed); K sweep `SPSK0`, `SPSK1`, `SPSK4`; overhead `SPS1000ms` and pass-through `SPSOff`. All pacer configs are in `PACER_CONFIGS`, so their work column is `SpawnPacer/WorkMs` |
+| `run_bench.py --realtime` | Drops `-deterministic -FPS=60`: the uncapped real-time confirmation run of SC1. The manifest records `realtime`, and the windows become times (below) |
+| `run_bench.py --insights` | Replaces `-traceautostart=0` with `-trace=cpu,frame,bookmark -tracefile=Raw/<run>.utrace -statnamedevents` (as UE5-UpdateBudget): a drill-down, never a headline number |
+| `csv_stats.py` `frames_for_seconds`, `analyse(..., realtime)` | In a real-time run a window is a time: per start, as many frames as it takes for FrameTime (one row late) to add up to the window's seconds. `window_rows` accepts one length per start. Self-test extended with two hand-worked cases |
+| `csv_stats.py` `DEFAULT_COLUMNS` | Adds `SpawnPacer/Jobs`, `SPBench/RequestMs`, `PhysicalUsedMB`, `LLM/TrackedTotal` (absent columns are skipped; the name was read from the first `-LLM` capture: the engine publishes LLM's "Tracked Total" stat as that column, `LLM.cpp:1190`) |
+| `Tools\sc_report.py` | Per batch, from the raw CSVs: per wave latency, spawn work and utilisation (spent ÷ frames × budget, 01 §6.2), request cost; SC3's share of SpawnPacer work frames within 1.10 × budget, forced frames; SC7's bookkeeping per job = (`WorkMs` − Σ stage ms) ÷ `Jobs` in µs; memory per wave (PRE window and the live span); and the **worst frame of each wave's spawn span** (request to completion, `FrameTime` read one row late), because at 2,000 and 5,000 actors a paced wave outlasts the fixed 4 s W window. On the 500-actor main batch it equals the W max exactly (a check of the row lag). Median across runs [min–max] like every summary. Writes `Summaries\<batch>_sc.md` |
+| `sc_report.py`: `long_runs`, the "Drift across a long run" table | Only for runs of more than 12 waves (the stability batch). The run's waves are cut into four parts in order (the first 10, the rest of the first third, the middle third, the last third: `r["waves"][slice(first, last)]`), and for each part it gives latency, the longest wave, spawn work per wave, the worst spawn-span frame, the **idle frame time** and SpawnPacer's work frames with those over 1.10 × budget. A start-up ramp shows in the first rows, a drift as a difference between the last two; the memory table below lists waves 1–3, every 25th and the last for the same reason. Added on 2026-12-21; nothing changes for 3-wave batches |
+| `analyse_run`: `wave["pre_frame_ms"]`, `wave["work_frames"]`, `wave["over_frames"]` | Per wave, for that table. `pre_frame_ms`: the median `FrameTime` of the second before the wave's request, read one row late like every frame time (01b B-7); it is the cost of a frame in which SpawnPacer does nothing, so it separates "the machine got slower" from "SpawnPacer got slower". `work_frames` / `over_frames`: SpawnPacer's work frames from this wave's request to the next one's (its spawn and its despawn), and those over 1.10 × budget, with the same thresholds as the whole-run SC3 count |
+
+---
+
+## Part M · Phase 8–10 tools (Stage A, 2026-12-18)
+
+### M1. `Tools\insights_export.py`: the Insights drill-down
+
+Copied from UE5-UpdateBudget's tool of the same name; only the batch lookup (inline `resolve_batch`) and the grouping (by configuration instead of agent count) differ.
+
+| Line | What it does, and why |
+|---|---|
+| `INSIGHTS = …\UnrealInsights.exe`, `FRAME_TIMER = "FEngineLoop::Tick"` | The launcher engine's Insights, run headless; one game-thread frame is one `FEngineLoop::Tick` |
+| `export(trace, out_csv)` | Runs Insights with `-OpenTraceFile=… -unattended -autoquit -noui -nullrhi -ExecOnAnalysisCompleteCmd="TimingInsights.ExportTimerStatistics <csv> -threads=GameThread -sortby=totalinclusivetime -sortorder=descending"`, the arguments Epic's own UAT script uses (`ExportTimerStatisticsFromUtrace.cs:39`) |
+| The temporary folder | The export file name sits inside a quoted command where a space ends it (`TimingProfilerManager.cpp:919`), and this project's path has a space; so it exports to a temp folder without one, checks that, and moves the file |
+| `read_timers`, then per configuration | Exclusive and inclusive time per frame and calls per frame for the top 25 timers by exclusive time, median across runs, into `<batch>_insights.md` |
+| `SPAWN_TIMERS`, `per_run`, the table "The engine's spawn, destroy and purge timers, per whole run" | Added on 2026-12-21. For eleven engine scopes (`SpawnActor`, `ConstructObject`, `STAT_AActor_RegisterAllComponents`, `RegisterComponent`, `UActorComponent::CreatePhysicsState`, `AddPrimitive (GT)`, `PostActorConstruction`, `Actor BeginPlay`, `Destroy Actor`, `UnregisterComponent`, `IncrementalPurgeGarbage`; the names are the ones the export gives), the **total inclusive ms of a whole run** and the calls per run, median over the traced runs, one column per configuration. Why a second table: per frame, a wave's spawn scopes are a few hundredths of a millisecond among the steady work of 500 live actors and never reach the top 25; per run, the same scopes with the same call counts can be compared between a burst, a spread and a pool. Inclusive timers contain each other, so the table's note says to compare along a row |
+| The docstring's warning | The trace covers start-up and warm-up too, and named events cost time: these numbers show **where** time goes, relative to each other; they are never headline results |
+
+### M2. `Tools\make_charts.py`: the README charts
+
+| Line | What it does, and why |
+|---|---|
+| `matplotlib.use("Agg")` | Renders to files without a window (it runs unattended) |
+| `GREY, BLUE, ORANGE` | Baselines grey; SpawnPacer's spawn path blue and pool path orange: the first two slots of a validated colour-blind-safe palette. Orange is under 3:1 contrast on white, so every bar carries its value as a label (the palette check's rule) |
+| `runs(batch)` | Reads the batch manifest: measured runs (not priming) with exit 0 and windows. Every plotted value is a statistic computed from the raw CSV (by `run_bench.py` / `csv_stats.py`, or `sc_report.analyse_run` for `span_max`); nothing is typed in |
+| `w_max`, `span_max`, `over_share`, `latency` | W-window max frame time; the worst frame of a run's wave spawn spans (for the scaling chart, where large waves outlast W); the share of W spawn-work frames over 1.1 × budget (`active_work` of the config's own work column); the median wave latency of a run |
+| `spread(values)` | Median and the distances to min and max: bars and points are the median across runs, error bars the [min–max] range, as in every summary table |
+| `main_matrix` | Three panels (one measure each, never two y-axes): W max with the 33.3 ms line, budget overruns, latency. A footnote says B0 and B3 have no budget and that a median of 0.0 can hide single frames |
+| `budget_sweep` | B2, SPS, SPP at 1 / 2 / 4 ms; the 2 ms points come from the main batch, named in the footnote |
+| `scaling` | Max frame time (log y: B0 grows to hundreds of ms while the paced configs stay near 6–10 ms) and latency (linear y from 0: B0's and SPP's latencies are 0 or close to it, which a log axis couldn't show) against wave size on a log x axis |
+| `main()` | `--main`, `--budget`, `--sizes 100=…,500=…` (a batch or `latest:<label>`); writes `Media\main_matrix.png`, `budget_sweep.png`, `wave_size_scaling.png` |
+

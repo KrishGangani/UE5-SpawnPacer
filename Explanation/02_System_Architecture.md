@@ -106,10 +106,10 @@ Three of the eight are UObject types (the subsystem, the interface, the settings
 |---|---|
 | `sp.Enabled` | `0`: requests run immediately and completely (pass-through, for A/B and overhead tests); `1`: paced |
 | `sp.BudgetMs` | Override the settings budget; `< 0` = use settings |
-| `sp.Pool.VerifyReset` | `1`: snapshot on first use and compare on every acquire |
-| `sp.Debug` | On-screen queue length, spent ms, last frame's jobs |
+| `sp.Pool.VerifyReset` | `1` / `0`: force the verifier on / off (snapshots are taken only while it is on); `-1` (default): the subsystem's switch |
+| `sp.Debug` | `1`: one on-screen line per world: paced or pass-through, spent / budget ms, predicted ms, jobs (forced, cold), pending, parked |
 
-**Telemetry:** CSV category `SpawnPacer`, published **once per frame** (UE5-UpdateBudget measured ≈ 50 ns per `CSV_CUSTOM_STAT` call, so per-job publishing is avoided): `WorkMs`, `PredictedMs`, `Jobs`, `ForcedJobs`, `ColdJobs`, `Pending`, `Completed`, `Dropped`, `Cancelled` (S5), per-stage ms (`SpawnMs` (S5), `ConstructMs`, `RegisterMs`, `FinishMs`, `AcquireMs`, `ReleaseMs`, `DestroyMs`), `ResetLeaks`. CSV events `SpawnPacer/BatchComplete`. A native multicast delegate `OnBatchComplete(BatchId)` and a Blueprint-assignable one.
+**Telemetry:** CSV category `SpawnPacer`, published **once per frame** (UE5-UpdateBudget measured ≈ 50 ns per `CSV_CUSTOM_STAT` call, so per-job publishing is avoided): `WorkMs`, `PredictedMs`, `Jobs`, `ForcedJobs`, `ColdJobs`, `Pending`, `Completed`, `Dropped`, `Cancelled` (S5), per-stage ms (`SpawnMs` (S5), `ConstructMs`, `RegisterMs`, `FinishMs`, `AcquireMs`, `ReleaseMs`, `DestroyMs`), `ResetLeaks`. CSV events `SpawnPacer/BatchComplete`. A native multicast delegate `OnBatchComplete(BatchId)` and, from S9, two Blueprint-assignable ones: `OnBatchCompleted(BatchId)` and `OnActorSpawned(Actor, BatchId)`.
 
 ### 4.2 Game module `SpawnPacer` (demo and benchmark only)
 
@@ -117,8 +117,8 @@ Three of the eight are UObject types (the subsystem, the interface, the settings
 |---|---|---|
 | `ASPWaveActor` | `AActor` (implements `ISpawnPacerPoolable` from S7) | The demo actor base: a root, a `USPWaveBrainComponent`, and N static-mesh components. Each subclass's constructor calls one shared protected helper with its own N (UObject constructors can't take extra arguments of their own), so every subclass has its own CDO and component set, and the cost model learns per class |
 | `ASPDrone`, `ASPCrate`, `ASPGrunt`, `ASPBoss` | `ASPWaveActor` | 1 / 3 / 6 / 24 mesh components (01 §6.1); the Drone moves every tick |
-| `USPWaveBrainComponent` | `UActorComponent` | Gameplay state as `UPROPERTY`s (health, ammo, state), a calibrated amount of BeginPlay work, a think timer that can be stopped and restarted (`StartThinking` / `StopThinking`, S3). From S7: simulated use during the actor's life (damage, an attached marker actor, a runtime component) and the correct reset in `OnPoolAcquired`/`OnPoolReleased` |
-| `ASPLeakyGrunt` | `ASPGrunt` | The **seeded-defect** class for SC5: `-SPSeedLeak=<kind>` makes its reset skip exactly one thing |
+| `USPWaveBrainComponent` | `UActorComponent` | Gameplay state as `UPROPERTY`s (health, ammo, state, think count), a calibrated amount of BeginPlay work, a think timer that can be stopped and restarted (`StartThinking` / `StopThinking`, S3). From S8: `SimulateUse` (damage, one think, a one-shot use timer that must never fire after release) and `ResetGameplayState`, which `ASPWaveActor::OnPoolReleased` calls (the B3 baseline pool doesn't, on purpose) |
+| `ASPLeakyGrunt` | `ASPGrunt` | The **seeded-defect** class for SC5: during use it also changes an actor property, binds a dynamic delegate, switches its brain's tick on, adds a run-time component and attaches an actor; `-SPSeedLeak=<kind>` makes its reset skip exactly one of these |
 | `USPBenchmarkSubsystem` | `UTickableWorldSubsystem` (Game/PIE) | The director (tickable because it advances the script every frame): reads `-SP…=` values, places the fixed camera, builds the seeded wave list, drives the 3-cycle script, forces the scripted GC, writes CSV events and metadata, measures wave latency, writes a run report, exits |
 | `USPBaselineSpawner` | `UObject`, owned by the director | Baselines B0–B3 (01 §6.2), each a competent, simple implementation, timing its own spawn work with the same clock as SpawnPacer. **Changed in S1:** planned as a tickable subsystem, but two tickable subsystems have no guaranteed order (the engine keeps new tickables in a `TMap`, `Public/Tickable.h:62`, `Private/Tickable.cpp:66–92`), so a request could be served this frame or the next depending on luck. The director now calls the spawner's `RunFrame()` itself, right after advancing the script: request and work are always in the same frame |
 
@@ -292,7 +292,7 @@ The same seeded wave list (class order and transforms) is used in every configur
 
 | C++ | Blueprint |
 |---|---|
-| Everything measured: scheduler, cost model, stages, pool, verifier, demo classes, director, baselines | `RequestSpawn` / `RequestRelease` / `Prewarm` are `BlueprintCallable`; `OnBatchComplete` is assignable; `ISpawnPacerPoolable` is `Blueprintable` so Blueprint actors can implement their reset; settings are edited in Project Settings |
+| Everything measured: scheduler, cost model, stages, pool, verifier, demo classes, director, baselines | (S9) `CreateBatch`, **Request Spawn** (`RequestSpawnFromBlueprint`: class, transform, priority, batch; the actor arrives through `OnActorSpawned`, because Blueprint can't pass the C++ callbacks of `FSpawnPacerSpawnParams`), `RequestRelease`, `CancelBatch`, `SetClassRule`, `SetClassPoolCap`, `Prewarm`, `SetBudgetMs` are `BlueprintCallable`; `GetNumPending`, `GetNumParked`, `GetBudgetMs` are `BlueprintPure`; `OnBatchCompleted` and `OnActorSpawned` are assignable; `ISpawnPacerPoolable` is `Blueprintable` so Blueprint actors can implement their reset; settings are edited in Project Settings |
 
 Blueprint-only actors can be paced and pooled, but only as `Whole` or `Deferred`: their construction-script components can't be split (01b #5). That is stated in the settings tooltip.
 
@@ -302,7 +302,7 @@ Blueprint-only actors can be paced and pooled, but only as `Whole` or `Deferred`
 
 | Step | On `Release` (park) | On `Acquire` (unpark) |
 |---|---|---|
-| 1 | `ISpawnPacerPoolable::OnPoolReleased` (game state) | Restore transform (`ETeleportType::ResetPhysics`) |
+| 1 | `ISpawnPacerPoolable::OnPoolReleased` (game state) | Place it as a fresh spawn would be: the class's root template transform × the request's transform (`ETeleportType::ResetPhysics`; Stage A, see §15) |
 | 2 | Clear timers and latent actions: actor + every component (enforced) | Restore collision and visibility to the fresh state: the class default object's (S7) |
 | 3 | Remember which component ticks were on; switch off actor and component ticks | Restore the remembered ticks |
 | 4 | Disable collision, hide, move to a park location | `ISpawnPacerPoolable::OnPoolAcquired` (game state) |
@@ -311,7 +311,7 @@ Blueprint-only actors can be paced and pooled, but only as `Whole` or `Deferred`
 **The verifier:**
 - **Fresh snapshot:** taken once per actor, right after its first `FinishSpawning` (before any use). For each `UPROPERTY` of the actor and of every component, the property's text form (`FProperty::ExportTextItem_InContainer`, 01b #13); dynamic multicast delegates export their bound invocation lists, so a leftover binding shows (`CoreUObject/Private/UObject/PropertyMulticastDelegate.cpp:231–261`). Plus structure: the component set (name and class), the number of attached actors, each component's tick-enabled state, the number of latent actions.
 - **Check:** after every acquire, the same capture is compared with the fresh snapshot. Every difference is a **leak**, reported with object, property, fresh value and current value, counted by kind.
-- **Ignored on purpose:** transform properties (`RelativeLocation`, `RelativeRotation`, `ComponentVelocity`), and properties a class rule lists as "per-spawn parameters". Every other exclusion found necessary in testing (engine bookkeeping that legitimately changes) is added with a written reason; the clean-class soak (SC5's 0-leak part) is the false-positive test that finds them.
+- **Ignored on purpose:** transform properties (`RelativeLocation`, `RelativeRotation`, `ComponentVelocity`, and from Stage A `RelativeScale3D`: a request's transform carries a scale too), and properties a class rule lists as "per-spawn parameters". Every other exclusion found necessary in testing (engine bookkeeping that legitimately changes) is added with a written reason; the clean-class soak (SC5's 0-leak part) is the false-positive test that finds them.
 - **What it can't see:** plain C++ members; state held in other objects about this actor (a squad manager's list); pending timers (cleared instead, and tested by effect). Stated in 13.
 
 **Seeded defects for SC5** (`ASPLeakyGrunt`, one kind per run): actor property not reset · component property not reset · component added at run time and left · actor left attached · delegate left bound · component tick left in the wrong state. A separate functional check: a timer set during use never fires after reuse.
@@ -338,7 +338,13 @@ Blueprint-only actors can be paced and pooled, but only as `Whole` or `Deferred`
 7. **The verifier sees reflected state only,** and exports every property of every component as text: fine for a soak test, too slow to leave on in a shipped game.
 8. **Prediction needs repetition.** A class spawned once per session never gets a warm estimate; its spawn is treated as budget-sized.
 9. **Fixed-step headline numbers.** Wave latency is in simulated time; the uncapped run checks SC1 under real deltas.
-10. **The demo classes are synthetic** (engine cube meshes, a calibrated BeginPlay loop). They are calibrated to realistic per-actor costs, but are not a shipped game's content.
+10. **A Blueprint class whose root component comes from its construction script** is placed on reuse with the request's transform as it is: its default object has no native root whose template transform could be applied (Stage A). A native root, the common case, is placed exactly as a fresh spawn (test `ReusedActorIsPlacedAsAFreshSpawn`).
+11. **Pass-through (`sp.Enabled 0`) is still staged:** a Deferred or PerComponent request runs all its stages in one frame, with the per-stage bookkeeping. It is "SpawnPacer with no budget", not "no SpawnPacer"; B0 is the latter.
+12. **The Blueprint surface is tested through reflection** (`FindFunction` + `ProcessEvent`, the Blueprint VM's call path) in a game world, not from a Blueprint asset in PIE (Stage A; 09).
+13. **The demo classes are synthetic** (engine cube meshes, a calibrated BeginPlay loop). They are calibrated to realistic per-actor costs, but are not a shipped game's content.
+14. **A fresh snapshot outlives a pooled actor that gameplay destroys while it is live** (verifier on only). SpawnPacer drops a snapshot when it destroys the actor or sweeps it from a pool (Phase 9 review, test `SnapshotsGoWithTheirActors`), but it is not told about a `Destroy()` made elsewhere. The entry can never match a later actor (`TObjectKey`), so it costs memory, not correctness, until the world ends. Binding `OnDestroyed` per pooled actor would close it, at the cost of a delegate on every actor for a debug feature.
+15. **Switching the verifier on in the middle of a session gives older actors a late snapshot.** Snapshots are taken only while the verifier is on. A pooled actor that first spawned while it was off gets its snapshot at its first acquire after the switch: after at least one life, after the reset and after `Initialize`. From then on it is compared with that state, so a leak that was already there and stays constant is part of the reference and is never reported; a leak that keeps changing still is. The soak and the tests switch the verifier on before the first spawn (found in the Stage A resume review; not covered by a test).
+16. **The `Destroy` job trusts `AActor::Destroy`.** It ends the request as completed and drops the actor's snapshot without reading the call's result. The engine can refuse a destroy, for example for a replicated actor on a client without authority (`UWorld::DestroyActor`, `LevelActor.cpp:877–881`). That can't happen in this project's single-player worlds; a networked game would have to read the result (see also 12, network games).
 
 ## 14. Rejected alternatives (design level)
 
@@ -373,4 +379,10 @@ Blueprint-only actors can be paced and pooled, but only as `Whole` or `Deferred`
 | (S7) — | An actor parked in a frame is not acquired in that same frame | Latent removal is applied only at the next latent update (`LatentActionManager.cpp:52–75`, processed at `LevelTick.cpp:1797`, before SpawnPacer's work in the next frame); a new Delay with the same id would otherwise find the stale one and never run |
 | (S7) Pooling set by the settings | `SetClassPoolCap(Class, Cap)` until S9 | As `SetClassRule` for the split mode: the director sets it, the settings feed it later |
 | (S7) "Pre-warm" | `Prewarm(Class, Count)`: spawns that park themselves as soon as they have spawned, Background priority, clamped to the room in the pool | The pool's cost is paid during the warm-up, not the wave; never ahead of a gameplay request |
+| (S8, Stage A) `ESpawnPacerSplitMode` in `SpawnPacerSubsystem.h` | Moved to `SpawnPacerSettings.h` | The settings' class rule needs it, and the subsystem header includes the settings header, not the other way round |
+| (S9) "`sp.Enabled 0`: requests run immediately and completely" | Every job that reaches the head runs in that frame, unbudgeted; the model keeps learning | The simplest pass-through that keeps one code path; see §13 |
+| (S9) Settings feed the director | The director still sets its class rules and pool caps itself (`SetClassRule`, `SetClassPoolCap`) | A benchmark run must be fully described by its command line; the settings are the designer's surface and are tested on their own (05 L2) |
+| (S9) `RequestSpawn` is `BlueprintCallable` | `RequestSpawnFromBlueprint` (shown as "Request Spawn") plus the `OnActorSpawned` event | `RequestSpawn` takes an rvalue struct with `TFunction` callbacks, which Blueprint can't express |
+| (S7) Unpark restores the transform | Unpark places the root as `PostSpawnInitialize` does: root template × request transform (and the same fix in B3) | The S8 clean-class soak's first run flagged every reused root: drones came back at scale 1 instead of 0.3, so reused actors looked different from fresh ones (09, Mega-polish finish). The verifier then ignores `RelativeScale3D` as a per-spawn parameter, and a test covers the placement |
+| (Stage A) — | `SPBench/RequestMs`: the cost of making a wave's requests, timed by the director | Queuing 500 requests is work SpawnPacer adds outside its budget; SC7 reports it |
 | (S5) "Whole: plain `SpawnActor`" | Plain `SpawnActor` without an `Initialize` callback; with one, a deferred spawn finished in the same job | The same engine work (a plain `SpawnActor` is `PostSpawnInitialize` + `FinishSpawning`, `Private/Actor.cpp:4357–4360`), and `Initialize` then means the same thing in both modes: after registration, before the construction script and BeginPlay |

@@ -1,11 +1,15 @@
 # 12 · Future Scalability: SpawnPacer
 
-What the current design would need next, in order of value (from 02 §12–13 and the measurements in 09).
+What the current design would need next, in order of value. Each item comes from a measured result (09), a stated limit (02 §13) or the Phase 9 review (09). Nothing here is built.
 
-1. **Finish SC5:** build the seeded-defect class and the 10,000-cycle soak (drafted in S8, never compiled), then run the clean and seeded runs.
-2. **Settings, cvars, Blueprint surface (S9):** a `UDeveloperSettings` with per-class rules (split mode, pool cap, verifier ignores), `sp.*` cvars including a pass-through mode, and `BlueprintCallable` wrappers with a dynamic batch event.
-3. **Benchmark SPP and the matrix:** the pool path was never measured; a balanced B0–B3 / SPS / SPP matrix, budget and K sweeps, an uncapped real-time run (SC1), and LLM pool memory (SC6).
-4. **Seed the cost model:** save the per-key estimates at the end of a session (or from a cook-time pass) and load them, so the first wave isn't cold.
-5. **Robustness to slow bursts:** one slow stretch inflates the deviation and makes jobs run alone for a while (09 S6, round 6). A capped or decaying deviation would bound that latency cost.
-6. **Many worlds and streaming:** one subsystem per world already isolates PIE clients; level-streamed content could feed requests in at Background priority.
-7. **A future engine API:** the policy (`FSpawnPacerScheduler`, `FSpawnCostModel`) is separate from the mechanism, so it could sit on top of an engine-level amortised spawn if one ships (01b #14).
+1. **Seed the cost model.** Save the per-key estimates at the end of a session (or from a cook-time pass over the spawnable classes) and load them at world start, so the first wave isn't cold. Today every key starts at "the whole budget, run alone", which is where most forced jobs and the first wave's longer latency come from (09 Stage A).
+2. **Robustness to slow bursts.** One slow stretch inflates the deviation and makes jobs run alone for a while (09 S6, rotation round 6). A capped or decaying deviation would bound that latency cost. The K sweep (09 Stage A) shows how much latency the deviation term costs at all, and the stability batch shows one such stretch in 300 waves: a wave of 118 frames instead of about 62, with the budget kept.
+3. **Look-ahead filling.** When the head job doesn't fit, a smaller job further back (of another priority, or another independent queue) could use the rest of the budget. Rejected for v1 because it breaks request order, which callers rely on (BeginPlay in request order); a per-queue opt-in would keep that guarantee where it matters.
+4. **Snapshot lifetime for gameplay-destroyed actors.** Bind `OnDestroyed` for pooled actors while the verifier is on, so a snapshot never outlives its actor (02 §13, item 14).
+5. **Blueprint-rooted classes on reuse.** Apply the construction-script root's relative transform on reuse (today only a native root's template transform is applied, 02 §13, item 10). That needs the Blueprint's generated root template, read once per class.
+6. **Pass-through without the stages.** `sp.Enabled 0` still stages Deferred and PerComponent requests (02 §13, item 11). A true bypass would call `SpawnActor` directly and is the cleaner A/B switch for a shipped game.
+7. **Many worlds and streaming.** One subsystem per world already isolates PIE clients. Level-streamed content could feed its actors in at Background priority, and a streaming level's own `AddToWorld` time slicing could share one budget with SpawnPacer.
+8. **Network games.** On a server, replicated actors spawned over several frames reach clients over several frames too. A batch-complete event that also waits for replication (or a client-side pool fed by replication) is the next design question; this project measured single-player only.
+9. **A future engine API.** The policy (`FSpawnPacerScheduler`, `FSpawnCostModel`) is separate from the mechanism, so it could sit on top of an engine-level amortised spawn if one ships (01b #14).
+
+**Done in Stage A (removed from this list):** the 10,000-cycle soak with seeded defects (SC5), settings, cvars and the Blueprint surface (S9), the SPP benchmarks, the full Phase 8 campaign (main, budget sweep, K sweep, overhead, memory, wave-size scaling, real-time confirmation, stability, Insights drill-down).

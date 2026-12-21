@@ -259,6 +259,10 @@ public:
 	/** Leaks found since the world began, by kind (ESpawnPacerLeakKind). */
 	int32 GetResetLeaks(ESpawnPacerLeakKind Kind) const { return ResetLeaks[static_cast<int32>(Kind)]; }
 
+	/** Fresh snapshots held now: one per pooled actor alive while the verifier was on (Phase 9 review: they used to outlive
+	 *  the actors SpawnPacer destroyed). */
+	int32 GetNumFreshSnapshots() const { return FreshSnapshots.Num(); }
+
 	/** The per-frame budget in ms (USpawnPacerSettings::BudgetMs, default 2.0, 02 section 7). 0 means one job per frame. */
 	UFUNCTION(BlueprintCallable, Category = "SpawnPacer")
 	void SetBudgetMs(double InBudgetMs) { BudgetMs = FMath::Max(InBudgetMs, 0.0); }

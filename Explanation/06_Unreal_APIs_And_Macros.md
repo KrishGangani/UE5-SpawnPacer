@@ -470,3 +470,140 @@ The spawn, registration, pool and profiling APIs that the design relies on (`Spa
 6. **Common mistakes.** Comparing transforms that legitimately change; expecting non-`UPROPERTY` state to show.
 7. **Example.** `for (TFieldIterator<FProperty> It(Obj.GetClass()); It; ++It) { FString T; It->ExportTextItem_InContainer(T, &Obj, nullptr, nullptr, PPF_None); }`
 8. **In this project.** `FSpawnPacerResetVerifier::Capture` (05 I1).
+
+## APIs added in Stage A (S8's rest, S9, Phase 7 tests and Phase 8 tools)
+
+| # | API | First used in |
+|---|---|---|
+| 34 | `UDeveloperSettings`, `UCLASS(config = Game, defaultconfig)`, `UPROPERTY(config)`, `GetDefault` / `GetMutableDefault` | S9 |
+| 35 | `TSoftClassPtr<T>` and `LoadSynchronous` | S9 |
+| 36 | `TAutoConsoleVariable`, `IConsoleManager::FindConsoleVariable`, `IConsoleVariable::Set`, `[ConsoleVariables]` and the `-ini:` override | S9, Phase 8 |
+| 37 | `DECLARE_DYNAMIC_MULTICAST_DELEGATE_*`, `UPROPERTY(BlueprintAssignable)`, `FScriptDelegate::BindUFunction`, `AddUniqueDynamic` | S8, S9 |
+| 38 | `UFUNCTION(BlueprintCallable / BlueprintPure)`; calling one through reflection: `FindFunction`, `ProcessEvent`, `FStructOnScope` | S9 |
+| 39 | `UEngine::AddOnScreenDebugMessage` | S9 |
+| 40 | `UObject::SaveConfig` / `LoadConfig` with a file name | S9 test |
+| 41 | `TActorRange` / `TActorIterator` | S8, Phase 7 |
+| 42 | Run-time components and attachment: `NewObject` + `RegisterComponent` + `AddInstanceComponent`, `AttachToActor` | S8 |
+| 43 | Memory in captures: `-LLM` and the CSV profiler's memory stats | Phase 8 (SC6) |
+| 44 | Test helpers: `AddExpectedMessagePlain`, `CollectGarbage` | Phase 7 |
+
+## 34. `UDeveloperSettings`, `config = Game, defaultconfig`, `UPROPERTY(config)`
+
+1. **What it is.** A base class for project settings (`DeveloperSettings/Public/Engine/DeveloperSettings.h:22`, `UCLASS(Abstract, MinimalAPI)`). A subclass appears under **Project Settings** by itself; `config = Game` says its values live in the Game ini, `defaultconfig` that the editor saves them to `Config/DefaultGame.ini` (the project's file, under source control) instead of the per-user `Saved` copy. Only `UPROPERTY(config, …)` members are saved and loaded.
+2. **Why it exists.** One place for a system's designer-facing values, with no code to read or write files.
+3. **How it works.** The class default object (CDO) is filled from the ini hierarchy when the class is loaded; `GetDefault<USpawnPacerSettings>()` returns that CDO (`CoreUObject/Public/UObject/UObjectGlobals.h:2195`). The section name is the class path, `[/Script/SpawnPacerCore.SpawnPacerSettings]`.
+4. **When to use it.** Values a designer sets per project: our budget, K, verifier switch and class rules.
+5. **When not to.** Values that change per level or per actor (a Data Asset or a property on the actor), or per player (`config = GameUserSettings`).
+6. **Common mistakes.** Forgetting `config` on the `UPROPERTY` (shown, never saved); forgetting the `DeveloperSettings` module dependency (link error); reading the settings every frame instead of once; writing to `GetMutableDefault` at run time and expecting it to be saved.
+7. **Example.** `UCLASS(config = Game, defaultconfig) class UMySettings : public UDeveloperSettings { GENERATED_BODY() public: UPROPERTY(config, EditAnywhere) float BudgetMs = 2.f; };`
+8. **In this project.** `USpawnPacerSettings` (05 K1), read once per world in `USpawnPacerSubsystem::ApplySettings` (05 K2). `DeveloperSettings` is a **public** dependency of SpawnPacerCore because a public header derives from it.
+
+## 35. `TSoftClassPtr<T>` and `LoadSynchronous`
+
+1. **What it is.** A reference to a class by path (`/Script/Module.Class` or `/Game/…/BP.BP_C`) that does not load it (`CoreUObject/Public/UObject/SoftObjectPtr.h`). `LoadSynchronous()` (line 1008) returns the `UClass*`, loading it if needed.
+2. **Why it exists.** Settings that list Blueprint classes would otherwise load all of them when the settings load (at engine start).
+3. **How it works.** It stores an `FSoftObjectPath`; `Get()` finds the object only if already in memory; `LoadSynchronous()` finds or loads it, and returns null (with the engine's "Failed to find object" warning) if the path names nothing.
+4. **When to use it.** A class chosen in settings or data, resolved at a known safe moment.
+5. **When not to.** During gameplay frames (a synchronous load is a hitch), or when the class must always be loaded anyway (use `TSubclassOf`).
+6. **Common mistakes.** Calling `Get()` and assuming null means "no such class" (it may only be unloaded); resolving it every frame.
+7. **Example.** `if (UClass* Class = Rule.Class.LoadSynchronous()) { SetClassRule(Class, Rule.SplitMode); }`
+8. **In this project.** `FSpawnPacerClassRule::Class`, resolved once in `ApplySettings` at world start; an unresolved rule is skipped with a warning (test `SpawnPacer.Settings.ReachTheSubsystem`).
+
+## 36. `TAutoConsoleVariable`, `FindConsoleVariable`, `Set`, `[ConsoleVariables]`, `-ini:`
+
+1. **What it is.** A console variable registered at static-initialisation time (`Core/Public/HAL/IConsoleManager.h:1969`), read with `GetValueOnGameThread()`. `IConsoleManager::Get().FindConsoleVariable(Name)` (line 1213) finds any variable by name; `IConsoleVariable::Set(Value, ECVF_SetByCode)` sets it with a priority.
+2. **Why it exists.** Live tuning and switches without a rebuild: typed in the console, set in `[ConsoleVariables]` of `Engine.ini`, or on the command line.
+3. **How it works.** Every set carries a priority ("set by" constructor, ini, command line, code, console…); a lower-priority set cannot overwrite a higher one. At start the engine applies `Engine.ini [ConsoleVariables]` (`Core/Private/Misc/ConfigCacheIni.cpp:6971`); a value for a variable that a plugin registers later is kept and handed over when it registers (`ECVF_CreatedFromIni`, `Core/Private/HAL/ConsoleManager.cpp:3328`). In non-shipping builds `-ini:Engine:[ConsoleVariables]:sp.Enabled=0` overrides an ini key from the command line (`ConfigCacheIni.cpp:1716`, `ALLOW_INI_OVERRIDE_FROM_COMMANDLINE`, `ConfigCacheIni.h:57`).
+4. **When to use it.** A debug overlay, a kill switch, an override of a setting for one session or one benchmark run.
+5. **When not to.** As the main configuration (settings are discoverable and saved; cvars are not), or read in a tight loop through `FindConsoleVariable` (cache the pointer).
+6. **Common mistakes.** Marking a variable `ECVF_Cheat` (it can't then be set from ini or the command line, UE5-UpdateBudget 06); setting at a lower priority than the last set and wondering why nothing changes; a test that changes a cvar and doesn't put it back.
+7. **Example.** `static TAutoConsoleVariable<float> CVarBudget(TEXT("sp.BudgetMs"), -1.f, TEXT("…"), ECVF_Default); const float Override = CVarBudget.GetValueOnGameThread();`
+8. **In this project.** `sp.Enabled`, `sp.BudgetMs`, `sp.Pool.VerifyReset`, `sp.Debug` (05 K2); `FScopedCVar` in the tests (05 L2); the pass-through benchmark configuration `SPSOff` sets `sp.Enabled 0` with the `-ini:` override and the capture records `SPPacing` (05 L4).
+
+## 37. Dynamic multicast delegates, `BlueprintAssignable`, `BindUFunction`, `AddUniqueDynamic`
+
+1. **What it is.** `DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FName, Type, ParamName)` (`Core/Public/Delegates/DelegateCombinations.h:53`) declares a delegate type that reflection can see and serialise; a `UPROPERTY(BlueprintAssignable)` of that type is an event Blueprint graphs can bind to.
+2. **Why it exists.** Native multicast delegates (06 §24) take lambdas and raw pointers that Blueprint can't use; a dynamic delegate stores (object, function name) pairs.
+3. **How it works.** Binding needs a `UFUNCTION` on a `UObject`: `AddDynamic(Obj, &UMyClass::Fn)` (or `AddUniqueDynamic`, which skips a duplicate) from C++, `FScriptDelegate::BindUFunction(Obj, Name)` (`Core/Public/UObject/ScriptDelegates.h:583`) + `Add` by name, or a Blueprint "Bind Event" node. `Broadcast` calls each bound function through `ProcessEvent`, so it is slower than a native delegate. A bound object that dies is skipped (weak).
+4. **When to use it.** An event Blueprint must handle: our batch-complete and actor-spawned events.
+5. **When not to.** Hot paths in C++ only (use the native delegate; we keep `OnBatchComplete` for C++).
+6. **Common mistakes.** Binding a function that is not a `UFUNCTION` (fails at run time with an ensure); parameter names that differ from the declaration; forgetting to clear a binding on a pooled actor (the verifier's `Delegate` kind exists for this).
+7. **Example.** `Pacer->OnBatchCompleted.AddDynamic(this, &UMyWidget::HandleBatch);`
+8. **In this project.** `OnBatchCompleted`, `OnActorSpawned` on the subsystem (05 K2); `ASPLeakyGrunt::OnUsed` (05 J1); the test actor's `OnUsed` and `USpawnPacerTestListener` (05 L1). Their exported text is the invocation list, which is how the verifier sees a binding left behind (06 §33).
+
+## 38. `BlueprintCallable` / `BlueprintPure`; calling a UFunction through reflection
+
+1. **What it is.** `UFUNCTION(BlueprintCallable)` makes a node with execution pins; `BlueprintPure` a node without (a getter). Reflection can call any `UFUNCTION`: `UObject::FindFunction(Name)` (`CoreUObject/Public/UObject/Object.h:1258`), a parameter frame laid out like the function's parameters (`FStructOnScope(Function)`, `CoreUObject/Public/UObject/StructOnScope.h`), and `UObject::ProcessEvent(Function, Frame)` (line 1490), which is how the Blueprint VM calls native code.
+2. **Why it exists.** Designers can drive a C++ system from Blueprint; tools can call functions they only know by name.
+3. **How it works.** UHT writes a thunk per `UFUNCTION` that reads the parameters out of the frame and calls the C++ function; default argument values are the node's defaults (the frame itself starts zeroed).
+4. **When to use it.** A small, stable API: create a batch, request a spawn or a release, cancel, set a rule, read a count.
+5. **When not to.** Functions that take C++-only types (`TFunction`, rvalue references): `RequestSpawn(FSpawnPacerSpawnParams&&)` stays C++; Blueprint gets `RequestSpawnFromBlueprint` with plain parameters and an event instead of a callback.
+6. **Common mistakes.** `BlueprintPure` on a function with side effects (it runs once per connected pin); exposing everything; in reflection calls, forgetting a parameter (it stays zero, not the C++ default).
+7. **Example.** `FStructOnScope Frame(Fn); Obj->ProcessEvent(Fn, Frame.GetStructMemory());`
+8. **In this project.** The subsystem's Blueprint API (05 K2) and the test `SpawnPacer.Blueprint.ApiWorksThroughReflection` (05 L2), which calls it exactly this way in a game world (not in a Blueprint asset in PIE; see 09).
+
+## 39. `UEngine::AddOnScreenDebugMessage`
+
+1. **What it is.** Text drawn on the game viewport for a time (`Engine/Classes/Engine/Engine.h:2197`).
+2. **Why it exists.** Quick, build-independent debugging output (not in Shipping).
+3. **How it works.** A message with the same `uint64` key replaces the previous one, so a per-frame line doesn't scroll; a time of 0 shows it for one frame.
+4. **When to use it.** A live status line behind a cvar.
+5. **When not to.** As a log (it isn't saved); in hot code without a switch (string formatting each frame).
+6. **Common mistakes.** Key `-1` (adds a new line every frame); not checking `GEngine`.
+7. **Example.** `GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Green, Line);`
+8. **In this project.** `ShowDebugLine` behind `sp.Debug 1` (05 K2): paced or pass-through, spent / budget, predicted, jobs (forced, cold), pending, parked.
+
+## 40. `UObject::SaveConfig` / `LoadConfig` with a file name
+
+1. **What it is.** `SaveConfig(uint64 RequiredPropertyFlags = CPF_Config, const TCHAR* Filename = nullptr, FConfigCacheIni* = GConfig, bool bAllowCopyToDefaultObject = true)` (`CoreUObject/Public/UObject/Object.h:1283`) and `LoadConfig(UClass* = nullptr, const TCHAR* Filename = nullptr, …)` (line 1389).
+2. **Why it exists.** Writing and reading an object's `config` properties.
+3. **How it works.** With a file name that the config system doesn't know yet, `SaveConfig` adds a temporary branch, writes, flushes it to disk and removes it (`Private/UObject/Obj.cpp:3689–3703`, and the flush at the end); `LoadConfig` then finds the file through `FConfigCacheIni::Find`, which reads it from disk (`Core/Private/Misc/ConfigCacheIni.cpp:4403–4441`). With `bAllowCopyToDefaultObject = true` and `GConfig`, the saved values are also copied to the class default object.
+4. **When to use it.** A round-trip test that must not touch the project's real `DefaultGame.ini`.
+5. **When not to.** To change project settings at run time (the editor's settings UI does that).
+6. **Common mistakes.** Leaving `bAllowCopyToDefaultObject` true in a test (it changes the defaults every later test reads).
+7. **Example.** `Saved->SaveConfig(CPF_Config, *Ini, GConfig, false); Loaded->LoadConfig(nullptr, *Ini);`
+8. **In this project.** `SpawnPacer.Settings.RoundTripThroughIni` (05 L2). The file it wrote holds, for example, `ClassRules=(Class="/Script/SpawnPacerCore.SpawnPacerTestPartsActor",SplitMode=PerComponent,PoolCap=7,VerifierIgnore=("Uses"))`.
+
+## 41. `TActorRange` / `TActorIterator`
+
+1. **What it is.** Iterators over a world's actors of a class (`Engine/Public/EngineUtils.h:569, 621`).
+2. **Why it exists.** Finding actors without keeping a list.
+3. **How it works.** Walks the world's actor list filtered by class (all levels).
+4. **When to use it.** Once, at the end of a run or in a test.
+5. **When not to.** Every frame on a big world (keep your own list).
+6. **Common mistakes.** Forgetting `#include "EngineUtils.h"`; expecting it to skip actors pending destruction.
+7. **Example.** `for (ASPWaveActor* Actor : TActorRange<ASPWaveActor>(World)) { … }`
+8. **In this project.** `WriteSoakReport` sums the use-timer firings of every pooled actor (05 J2); the teardown test finds the half-spawned actor (05 L3).
+
+## 42. Run-time components and attachment
+
+1. **What it is.** `NewObject<USceneComponent>(Actor, Name)` + `RegisterComponent()` + `AActor::AddInstanceComponent` (`Engine/Classes/GameFramework/Actor.h:4348`) adds a component during play; `AttachToActor(Parent, FAttachmentTransformRules::KeepWorldTransform)` (line 2029) attaches an actor.
+2. **Why it exists.** Gameplay adds markers, effects and carried items at run time.
+3. **How it works.** A component created with the actor as outer joins the actor's owned components; `AddInstanceComponent` lists it as an instance component (so it is saved and shown in details); `DestroyComponent` and `RemoveInstanceComponent` undo it. Attaching an actor adds its root to the parent's root `AttachChildren`.
+4. **When to use it.** Here: the seeded defects of SC5.
+5. **When not to.** Components every instance has (create them in the constructor).
+6. **Common mistakes.** Forgetting `RegisterComponent` (the component does nothing); on a pooled actor, leaving such a component or an attached actor behind (the verifier's `ComponentSet` and `Attachment` kinds).
+7. **Example.** `USceneComponent* Marker = NewObject<USceneComponent>(this); Marker->RegisterComponent(); AddInstanceComponent(Marker);`
+8. **In this project.** `ASPLeakyGrunt::SimulateUse` and its release (05 J1); the verifier test (05 L2). One change is seen as two kinds: an added component also changes the actor's `InstanceComponents` (`ActorProperty`); an attached actor also changes the root's `AttachChildren` (`ComponentProperty`) (09, Mega-polish finish).
+
+## 43. Memory in captures: `-LLM` and the CSV profiler's memory stats
+
+1. **What it is.** The CSV profiler writes `PhysicalUsedMB`, `VirtualUsedMB`, `MemoryFreeMB` every frame (`Core/Private/ProfilingDebugging/CsvProfiler.cpp:4188–4190`). The Low-Level Memory Tracker (LLM) counts allocations by tag when the game starts with `-LLM` (`Core/Private/HAL/LLM/LLM.cpp:2318`); while a CSV capture runs it adds its tag totals as `LLM/…` columns (categories `LLM`, `LLMPlatform`, line 952; published at 2262–2265). LLM is compiled into Development (`Core/Public/HAL/LowLevelMemTrackerDefines.h:26`).
+2. **Why it exists.** Process memory is coarse and moves with the allocator's caching; LLM says what the memory is for.
+3. **How it works.** LLM hooks every allocation, so it costs time: `-LLM` runs measure memory, never frame time.
+4. **When to use it.** SC6: the cost of 500 parked actors against 500 live ones.
+5. **When not to.** In a timing run.
+6. **Common mistakes.** Reading memory in a timing run; comparing one frame instead of a window median; forgetting that freed memory isn't returned to the OS at once (PhysicalUsedMB after a despawn stays high).
+7. **Example.** `SpawnPacer.exe … -LLM` and read the `LLM/TrackedTotal` column (the "Tracked Total" stat, `LLM.cpp:1190`; one column per tag also appears, e.g. `LLM/UObject`).
+8. **In this project.** The memory batch (09, Mega-polish finish) and `sc_report.py` (05 L4).
+
+## 44. Test helpers: `AddExpectedMessagePlain`, `CollectGarbage`
+
+1. **What it is.** `FAutomationTestBase::AddExpectedMessagePlain(Text, Verbosity, …)` (`Core/Public/Misc/AutomationTest.h:1796`) declares a log line the test expects, so it neither fails nor warns the test; `CollectGarbage(KeepFlags)` (`CoreUObject/Public/UObject/UObjectGlobals.h:952`) runs a full garbage collection.
+2. **Why it exists.** Tests of failure paths log warnings on purpose; a leak test needs the collector to have run.
+3. **How it works.** An expected message is matched (here: contains) and counted; a missing one fails the test. After `CollectGarbage`, an object nothing references is gone, so `TWeakObjectPtr::Get(true)` returns null even for objects that were only marked as garbage.
+4. **When to use it.** The unresolvable class rule; the world-teardown test.
+5. **When not to.** To hide warnings the test didn't intend to cause.
+6. **Common mistakes.** Expecting only your own message (the engine logged its own first, "Failed to find object"); checking `IsValid()` before a GC and calling that "freed".
+7. **Example.** `AddExpectedMessagePlain(TEXT("can't be found"), ELogVerbosity::Warning);`
+8. **In this project.** `SpawnPacer.Settings.ReachTheSubsystem`, `SpawnPacer.EdgeCases.WorldEndsWithParkedAndHalfSpawned` (05 L2, L3).

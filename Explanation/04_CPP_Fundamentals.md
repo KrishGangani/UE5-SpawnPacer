@@ -219,3 +219,63 @@ ByDepth.StableSort([](const auto& A, const auto& B) { return A.Key < B.Key; });
 - A **stable** sort keeps equal elements in their original order. Two parts at the same depth keep the order the engine lists them in, so the order is deterministic.
 - `TPair<K, V>` holds two values, `.Key` and `.Value`, like `std::pair`'s `first` and `second`.
 - **In our code:** held-back components sorted parent first (05 G2).
+
+## Added in Stage A (S8's rest, S9, Phase 7 tests)
+
+## 21. A `static` data member: one value per program
+
+```cpp
+class ASPLeakyGrunt : public ASPGrunt { public: static ESPSeedLeak SeededLeak; };   // declared in the class
+ESPSeedLeak ASPLeakyGrunt::SeededLeak = ESPSeedLeak::None;                          // defined once, in the .cpp
+```
+- A `static` member belongs to the class, not to an object: every leaky grunt reads the same value.
+- A non-`constexpr` static member needs exactly one definition in one `.cpp`; forgetting it is a link error ("unresolved external symbol").
+- It is global state, so use it only for something truly process-wide and set once. **In our code:** the soak's seeded defect, set by the director before any leaky grunt exists (05 J1). A `static constexpr` member (`RootScale = 0.5` on the pool test actor) is a compile-time constant and needs no separate definition.
+
+## 22. `inline` functions in a header and the one-definition rule
+
+```cpp
+// SpawnPacerTestWorld.h, included by four test .cpp files
+inline void ReleaseAll(FTestPacerWorld& Test, const TArray<TWeakObjectPtr<ASpawnPacerTestPoolActor>>& Actors) { … }
+```
+- A normal function defined in a header that several `.cpp` files include would be defined several times: a link error.
+- `inline` allows the same definition in many translation units; the linker keeps one. (A class or struct member defined inside the class is implicitly inline.)
+- **In our code:** the shared test helpers moved out of one test file into `SpawnPacerTestWorld.h` (05 L1).
+
+## 23. RAII: undo in a destructor (`FScopedCVar`, `ON_SCOPE_EXIT`)
+
+```cpp
+struct FScopedCVar { IConsoleVariable* Variable; FString Old;
+    FScopedCVar(const TCHAR* Name, const TCHAR* Value) { /* remember Old, set Value */ }
+    ~FScopedCVar() { Variable->Set(*Old, ECVF_SetByCode); } };
+ON_SCOPE_EXIT { Settings->BudgetMs = OldBudget; };   // Misc/ScopeExit.h: runs when the scope ends
+```
+- **RAII** (resource acquisition is initialisation): what a constructor changes, the destructor undoes, on every way out of the scope (an early `return false` included).
+- `ON_SCOPE_EXIT { … }` is Unreal's macro for a one-off lambda run at scope exit.
+- Destructors run in reverse order of construction. A test that declares the world **after** its scoped cvars destroys the world first, then restores the cvars.
+- **In our code:** every test that changes a cvar, the settings default or a scratch file (05 L2).
+
+## 24. A small function template that returns a reference
+
+```cpp
+template <typename T>
+T& Param(FStructOnScope& Frame, const TCHAR* Name)
+{
+    const FProperty* Property = CastChecked<UFunction>(Frame.GetStruct())->FindPropertyByName(Name);
+    check(Property && Property->GetElementSize() == sizeof(T));
+    return *Property->ContainerPtrToValuePtr<T>(Frame.GetStructMemory());
+}
+Param<int32>(Frame, TEXT("BatchId")) = Batch;   // writes into the frame
+```
+- The compiler writes one version of `Param` per `T` used. Returning `T&` lets the caller read **and** write the value in place.
+- The `check` turns a wrong name or a wrong type into an immediate, readable failure instead of a write into the wrong bytes.
+- **In our code:** the Blueprint API test builds parameter frames this way (05 L2, 06 §38).
+
+## 25. Capturing `this` in a stored lambda: when it is safe
+
+```cpp
+Params.OnSpawned = [this, BatchId](AActor& Actor) { OnActorSpawned.Broadcast(&Actor, BatchId); };
+```
+- A lambda stored for later that captures `this` is a dangling pointer the moment the object dies before the lambda runs.
+- It is safe here because the lambda lives **inside** the object it points to (the request sits in this subsystem's own queues, and `Deinitialize` empties them). Anywhere else, capture a `TWeakObjectPtr` and check it (as the director does).
+- **In our code:** `RequestSpawnFromBlueprint` (05 K2).

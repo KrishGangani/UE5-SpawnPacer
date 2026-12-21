@@ -1,6 +1,6 @@
 # 09 · Testing And Benchmarks: SpawnPacer
 
-**Rule:** every check is recorded with its date, its exact command and its result, **including failures**. The full functional and benchmark sections are filled in during Phases 5–8. Results from earlier phases are recorded as they happen.
+**Rule:** every check is recorded with its date, its exact command and its result, **including failures**. Results are recorded as they happen, step by step. The final state of every phase and every success criterion is the last section, [Mega-polish finish](#mega-polish-finish-stage-a-2026-12-18).
 
 **Every Unreal job below ran through the machine-wide queue** (`tools\ue_queue.py run --project P02 …`), never directly. The queue's job id is given so the full log can be found on the development machine.
 
@@ -348,7 +348,7 @@ Job `20261121_102634_03cb67`: build both Development targets, then all automatio
 
 ---
 
-## Success criteria: final status (from existing data only)
+## Success criteria: status on 2026-11-21 (superseded by the Mega-polish finish below)
 
 The SpawnPacer row is batch `2026-11-21_090236_split_balanced`, configuration `SPS` (6 runs, boss PerComponent, 2 ms). The baselines are batch `2026-11-21_035912_baseline` (4 runs). Both are on the same workload: wave hash `0x29FD2F1C`, 500 actors, work 20000. The two batches were built from different steps, S6 and S3. Nothing below was measured for this table: every number comes from those batches.
 
@@ -363,7 +363,311 @@ The SpawnPacer row is batch `2026-11-21_090236_split_balanced`, configuration `S
 
 ---
 
-## Phases 5–8 (to be written)
+## Mega-polish finish (Stage A, 2026-12-18)
 
-- S1–S9 checks (functional tests, determinism hash, stage-equivalence test, soak), with their commands and results.
-- The calibration, baseline, main, sweep, ablation, memory, soak and overhead batches, each with its batch name and summary (protocol: [Benchmarks/README.md](../Benchmarks/README.md)).
+The owner's direction of 2026-11-21 had ended Phase 5 early (S8 partial, S9 not built, SPP never measured). Stage A finished the project engineering-wise: every open item below was closed or is explained, with its evidence. The work ran on 2026-12-18 and, after a pause, was finished on 2026-12-21 (the verification of the Phase 9 fix, the stability batch and the Insights drill-down; their batch names carry that date). Every Unreal job went through the machine queue (`tools\ue_queue.py run --project P02 …`); job ids are given so each full log can be found.
+
+**Two builds, stated per batch.** Every 2026-12-18 batch (main, budget, K, overhead, real time, memory, wave sizes) ran on commit `3d26cd6` (placement fix), packaged in job `20261218_073118_4b95c2`. One later code change, the Phase 9 snapshot fix (below), touches only the verifier's bookkeeping: in a timing run the verifier is off, the snapshot map is empty, and the added line is a `Remove` on an empty map in each destroy job, which returns after an emptiness check without hashing (`Core/Public/Containers/SparseSet.h.inl:905–913`). The 2026-12-18 batches were therefore **not** re-run. The final build (with the fix) was built, tested, packaged, smoke-run and soaked again on 2026-12-21 (jobs below), and the stability batch, the Insights runs and the final soak ran on that final build. No table below compares numbers across the two builds.
+
+### Checklist: every open item
+
+| # | Open item (README status, 03, 01 §7) | Result | Evidence |
+|---|---|---|---|
+| 1 | S8's rest: seeded-defect class, soak mode, runner | ✅ built: `ASPLeakyGrunt`, `-SPSoak` / `-SPSeedLeak`, `Tools\run_soak.py` | 05 J1–J4 |
+| 2 | **SC5** leak soak | ✅ **met**: 10,000 acquires per run, 0 leaks on the clean classes, each of 6 seeded kinds detected in 1,990 of 1,990 injected cycles, use timer fired 0 times | `2026-12-18_073250_soak`; re-run on the final build with the same result: `2026-12-21_055452_soak` |
+| 3 | S9: settings, cvars, Blueprint surface, `sp.Debug` | ✅ built and tested (settings round-trip, cvars live, Blueprint call path by reflection) | 05 K1–K2, L2 |
+| 4 | **Any SPP benchmark** | ✅ SPP in the main, budget, memory, real-time, scalability and stability batches | below |
+| 5 | **SC6** pool memory | ✅ **met**: parked ≈ 7–8 KB per actor against ≈ 34–37 KB live (LLM) | `2026-12-18_082000_memory` |
+| 6 | Phase 7: edge cases (0 and 1 requests, budget 0.1 ms, all-cold classes, release during spawn, world teardown mid-wave, exhausted pool, 5,000-actor wave) | ✅ 5 new edge-case tests + the existing S5–S7 tests; the 5,000-actor wave as a benchmark | 05 L3; scalability below |
+| 7 | Phase 7: stability (a 30-minute soak) | ✅ 150 waves per run (30 minutes of simulated time), SPS and SPP × 2 runs: 0 frames over 33.3 ms in 600 waves, SC3 still met (99.43% and 99.12%), no drift after a start-up ramp of the machine itself | `2026-12-21_055754_stability` |
+| 8 | Phase 7: scalability (wave-size sweep) | ✅ 100, 500, 2,000, 5,000 actors per wave: SpawnPacer's adherence holds at every size; 0 frames over 33.3 ms for SPS and SPP up to 5,000 | `n100`, `main`, `n2000`, `n5000` |
+| 9 | Phase 8: main batch, 6 configs × 6 runs + priming | ✅ | `2026-12-18_073503_main` |
+| 10 | Phase 8: budget sweep (1 / 2 / 4 ms) | ✅ 6 runs each (more than the 3 planned: runs = number of configs) | `2026-12-18_074614_budget` |
+| 11 | Phase 8: K sweep (02 §7, named in 11) | ✅ | `2026-12-18_075722_ksweep` |
+| 12 | Phase 8: overhead batch (SC7) | ✅ **met** | `2026-12-18_080237_overhead` |
+| 13 | Phase 8: uncapped real-time confirmation (SC1) | ✅ 4 runs per config (one was planned) | `2026-12-18_080546_realtime` |
+| 14 | Phase 8: Insights drill-down | ✅ 4 traced runs each of B0, B2, SPS, SPP; timer statistics exported headless. The extra work of paced spawning is inside the engine's own scopes and the same for B2 and SPS | `2026-12-21_063228_insights` |
+| 15 | Phase 9: code review | ✅ written self-review below; one fix (snapshot lifetime) with a test; the fix and its documents re-read before they were built (2026-12-21), two more weaknesses stated | 07, 11 |
+| 16 | Phase 6: Explanation complete for all code | ✅ 05 Parts J–M, 06 §34–44, 04 §21–25, 07, 08, 10, 11, 12 rewritten | — |
+| 17 | Charts from data, by script | ✅ `Tools\make_charts.py` → `Media\*.png` | 05 M2, [Media](../Media/README.md) |
+| 18 | Demo recording | **Not done here:** Stage B's job (owner's brief) | — |
+
+### Builds and automation tests
+
+| Job | What | Result |
+|---|---|---|
+| `20261218_070403_f11436` | The committed state before Stage A: editor + game builds, tests | ✅ both `Result: Succeeded`, 27 passed |
+| `20261218_072152_fc6212` | After S8's rest, S9 and the Phase 7 tests | ✅ 0 errors, 0 warnings; 38 passed (42.2 s) |
+| `20261218_072435_b5802c` | The same + package + packaged smoke | ✅ `BUILD SUCCESSFUL`, cook 0 errors, 0 warnings; smoke exit 0, 0 warnings or errors in the log |
+| `20261218_072746_cb944e` | First packaged soak | ❌ **failed, and rightly** (below) |
+| `20261218_073118_4b95c2` | Placement fix: builds, tests, package, smoke, soak | ✅ 0 warnings; **39 passed**; cook 0 errors, 0 warnings; smoke OK; soak all pass |
+| `20261221_055203_acfd0e`, `20261221_055230_040d09` | Phase 9 fix (2026-12-21): editor and game builds, one job each | ✅ both `Result: Succeeded`, 0 errors, 0 warnings (26.8 s and 26.1 s; the changed files and their dependants recompiled) |
+| `20261221_055256_6cb304` | The same build: all automation tests | ✅ **40 passed**, 0 not passed, editor exit code 0, 0 warnings in the log (49.9 s) |
+| `20261221_055346_c14c02` | Package (BuildCookRun, Development) | ✅ `BUILD SUCCESSFUL`; cook `Success - 0 error(s), 0 warning(s)` |
+| `20261221_055447_14fd54` | Packaged smoke run (real GPU, 1280×720) | ✅ exit 0; 0 `Warning:` or `Error:` lines in `SmokePackaged.log` |
+| `20261221_055452_f8aa7e` | SC5 soak on the final package | ✅ all 7 runs pass (batch `2026-12-21_055452_soak`, 180 s) |
+
+**The 40 tests** (`Tools\run_tests.py --expect 40`): 9 policy, 19 subsystem (11 spawn, 7 pool, 1 placement), 3 verifier, 4 settings/cvars/Blueprint, 5 edge cases. Their exact checks: 05 E3, F4, G3, H4, L1–L3. A few logged facts from the runs:
+- `TinyBudgetStillProgresses`: 30 per-component actors at 0.1 ms took 35 frames with 11 forced jobs in job `20261218_072152_fc6212`, and 32 frames with 7 forced jobs in the final job (real timings, so the counts vary from run to run); no frame without a job in either.
+- `FindsEveryLeakKind` logged each leak with its fresh and current text, e.g. `ActorProperty Actor.Uses: 0 -> 5`, `Tick Ticker: on -> off`, `LatentAction: 0 -> 1`.
+- `RoundTripThroughIni` logged the saved section, including `BudgetMs=3.500000` and `ClassRules=(Class="/Script/SpawnPacerCore.SpawnPacerTestPartsActor",SplitMode=PerComponent,PoolCap=7,VerifierIgnore=("Uses"))`.
+- `ReachTheSubsystem` passes with the engine's "Failed to find object" warning (from loading a class that doesn't exist, on purpose) declared expected, not ignored.
+
+### SC5: the reset soak
+
+`Tools\run_soak.py` runs the packaged game 7 times (`-SPSoak=10000 -SPSeedLeak=<kind>`): pools of 10 per class (drone, crate, grunt, boss, leaky grunt), the verifier on, simulated use between cycles (damage, a 0.5 s use timer, gameplay state), 10,000 verified acquires per run. Verdict rules (05 J4): acquired ≥ 10,000 and verified = acquired exactly; use-timer firings 0; 0 leaks on the measured classes; in the clean run 0 leaks at all; in a seeded run, injected > 0 and detected = injected.
+
+**First run: failed** (batch `2026-12-18_072746_soak`, kept as evidence). Every acquire of every class reported `Root.RelativeScale3D` (fresh 0.3, now 1.0): 2,000 per class, 10,000 in the clean run. **Root cause:** `Unpark` placed a reused actor with the request's transform as it is, while a fresh spawn multiplies the class's root template transform by it (`AActor::PostSpawnInitialize`, `Actor.cpp:4312–4324`, `TransformScaleMethod` default `MultiplyWithRoot`, `World.h:457`). Every demo class scales its root in the constructor, so every reused actor came back at the wrong size. The B3 baseline had the same defect. **Fix** (commit `3d26cd6`): both place the root as root template × request (05 H2, D1); a new test (`ReusedActorIsPlacedAsAFreshSpawn`); and only then was scale added to the verifier's ignore list, as a per-spawn parameter with a written reason (05 I1). The soak did exactly what it is for: it found a reset defect nobody had seeded.
+
+**Second run: all pass** (batch `2026-12-18_073250_soak`, summary [here](../Benchmarks/Summaries/2026-12-18_073250_soak_summary.md)):
+
+| Seeded defect | Acquired / verified | Detected / injected | Leaks on the measured classes | Use-timer firings |
+|---|---|---|---|---|
+| None (clean, the false-positive test) | 10,000 / 10,000 | n/a (0 leaks anywhere) | 0 | 0 |
+| ActorProperty | 10,000 / 10,000 | 1,990 / 1,990 | 0 | 0 |
+| ComponentProperty | 10,000 / 10,000 | 1,990 / 1,990 | 0 | 0 |
+| ComponentSet | 10,000 / 10,000 | 1,990 / 1,990 | 0 | 0 |
+| Attachment | 10,000 / 10,000 | 1,990 / 1,990 | 0 | 0 |
+| Delegate | 10,000 / 10,000 | 1,990 / 1,990 | 0 | 0 |
+| Tick | 10,000 / 10,000 | 1,990 / 1,990 | 0 | 0 |
+
+- **Injected = 1,990, not 2,000:** the leaky grunt's 2,000 acquires include its 10 actors' first acquires, which come straight from a fresh spawn with nothing to leak.
+- **Companion kinds are reported, not hidden:** the ComponentSet run also shows ActorProperty 1,990 (`InstanceComponents`) and ComponentProperty 1,990, and ComponentSet 199,000 (each cycle leaves one more component, and every one of them is a difference); the Attachment run also shows ComponentProperty 1,990 (the root's `AttachChildren`).
+- A run takes about 418 frames (18 s of wall time with start-up), so the verifier's text export is affordable in a soak and stays off in timing runs.
+
+### Phase 8 campaign: batches
+
+Every batch: packaged Development, pinned to the performance cores (`applied_mask` 0xFFFF), AC power, Turbo plan, 1280×720 windowed, one discarded priming run, configuration order rotated each round, runs per configuration = number of configurations (at least 2). Same workload in every run: wave hash `0x29FD2F1C`, 500 actors, BeginPlay work 20000, 3 waves. Exceptions, each stated in its section: the wave-size batches (other sizes and timings), the stability batch (150 waves, no priming run) and the traced Insights batch. **Excluded runs: none in any measured batch.** (The traced runs all end with a non-zero exit code after a complete capture, so the run script lists them as excluded; they are a drill-down only.) Each batch has its csv_stats summary and an `_sc.md` from `Tools\sc_report.py` in `Benchmarks\Summaries\`.
+
+| Batch | Job | Configs × runs | For |
+|---|---|---|---|
+| `2026-12-18_073503_main` | `20261218_073351_ba99c9` (campaign 1) | B0, B1, B2, B3, SPS, SPP × 6 | SC1–SC4 |
+| `2026-12-18_074614_budget` | same | B2, SPS, SPP at 1 and 4 ms × 6 | SC3, SC4 sensitivity |
+| `2026-12-18_075722_ksweep` | same | SPS with K = 0, 1, 2, 4 × 4 | 11 §1 |
+| `2026-12-18_080237_overhead` | same | B0, SPS at 1,000 ms, SPS pass-through × 3 | SC7 |
+| `2026-12-18_080546_realtime` | same | B0, B2, SPS, SPP × 4, uncapped real time | SC1 confirmation |
+| — | same | memory: **not run** in campaign 1 (`--extra -LLM` was rejected by argparse: a value starting with `-` needs `--extra=-LLM`). Re-queued correctly in campaign 2 | — |
+| `2026-12-18_082000_memory` | `20261218_073406_9953ba` (campaign 2) | SPS, SPP × 2 with `-LLM` | SC6 |
+| `2026-12-18_082154_n100` | same | B0, B2, SPS, SPP × 4, 100 actors | scalability |
+| `2026-12-18_082655_n2000` | same | the same, 2,000 actors | scalability |
+| `2026-12-18_083753_n5000` | same | the same, 5,000 actors, 2 waves | scalability (the 5,000-actor edge case) |
+| `2026-12-18_085903_stability` | same | SPS, SPP × 2, 150 waves | **Interrupted, not used:** the job was stopped (the owner's pause) during the fourth run. Three complete runs are in `Raw\`; no summary was made and no number here comes from it. Re-run as the next row |
+| `2026-12-21_055754_stability` | `20261221_055754_ea7ea4` (2,073 s) | SPS, SPP × 2, 150 waves, no priming run | stability |
+| `2026-12-21_063228_insights` | `20261221_063228_36573c` (runs), `20261221_063725_9f79dc` (export) | B0, B2, SPS, SPP × 4, traced | Insights drill-down (not evidence) |
+
+### The main matrix (SC1–SC4)
+
+Batch `2026-12-18_073503_main`, 6 runs each, fixed step, budget 2 ms. Median [min–max] across runs; W = the wave windows, D = the despawn windows.
+
+| | B0 burst | B1 count cap | B2 time cap | B3 simple pool | **SPS** | **SPP** |
+|---|---|---|---|---|---|---|
+| W max frame time, ms | 80.94 [76.57–93.64] | 8.24 [7.19–10.21] | 7.17 [6.95–8.62] | 14.56 [14.10–15.30] | **7.13 [6.64–7.97]** | **7.95 [7.12–8.69]** |
+| W p99, ms | 6.34 | 7.14 | 6.47 | 6.65 | 6.29 [5.90–6.65] | 6.48 [5.71–6.85] |
+| Pre-wave median, ms | 3.13 | 3.00 | 3.00 | 3.03 | 3.10 | 3.19 |
+| Frames > 33.3 ms, W and D (sum of 6 runs) | 18 | 0 | 0 | 0 | **0** | **0** |
+| D max frame time, ms | 14.48 | 5.53 | 8.71 | 12.78 | 8.75 | 7.39 |
+| GC window median / max, ms | 6.84 / 8.81 | 7.55 / 9.50 | 7.18 / 8.90 | 5.47 / 7.89 | 7.07 / 8.99 | 5.14 / 8.80 |
+| Spawn frames over 1.1 × 2 ms | 100% (3 per run) | 446 of 648 (69%) | 279 of 756 (37%) | 100% (3 per run) | **2 of 1,182 (0.17%)**, 0 forced | **0 of 230**, 0 forced |
+| Wave latency, frames | 0 | 35 [35–35] | 41 [39–42] | 0 | 56 [52–62] | **5.5 [4–6]** |
+| Spawn work per wave, ms | 71.8 | 90.4 | 90.8 | 7.6 | 100.2 | 11.0 |
+| Utilisation of the budget | n/a | n/a | n/a | n/a | 0.89 [0.87–0.91] | 0.90 [0.86–0.97] |
+
+(SpawnPacer's frame counts are from `sc_report.py` over the whole capture, waves and despawns; B1's and B2's are the W window's spawn frames × 6.)
+
+**What it shows:**
+- **SC1:** SPS and SPP have 0 frames over 33.3 ms in every run, fixed step and real time (below). So do B1–B3: at this workload any pacing removes the hitch, as S3 found.
+- **The difference is the budget:** the time cap overruns 1.1 × its budget in 37% of its spawn frames, the count cap in 69%; SpawnPacer in 0.17% (spawn path) and 0% (pool path).
+- **SC2 is not met.** SPS's max is the lowest median, but its range overlaps B2's and B1's, so no improvement is claimed for the max. The p99 bound (pre-wave median + 2 + 1 ms) is missed by 0.19 ms (SPS: 6.29 against 6.10) and 0.29 ms (SPP: 6.48 against 6.19). **Root cause:** the W window also holds the first seconds of 500 live actors, which cost about 1.3 ms per frame on their own (W median 4.4 ms against a pre-wave median of 3.1 ms in every configuration). B0, which does all its spawning in one frame, has a W p99 of 6.34 ms: the bound sits below the cost of the wave merely existing. The target was fixed before the code and is reported as missed, not redefined.
+- **SC4:** utilisation 0.89 (SPS) and 0.90 (SPP), above 0.75. Latency is the price on the spawn path (56 frames, about 0.93 s, against B2's 41); the pool path is the fastest paced configuration (5.5 frames).
+- **The pool helps the GC frames:** the GC-window median is 5.1–5.5 ms with a pool (SPP, B3) against 6.8–7.6 ms without, because nothing is destroyed. GC maxima are similar for all.
+- **B3, the naive pool, still has a 14.6 ms frame:** 500 activations in one frame. SPP spreads the same activations over 5.5 frames under the budget.
+
+### Budget sweep, K sweep, overhead
+
+Full tables and decisions: [11](11_Optimization_Decisions.md) §1–3. In short:
+- **Budget** (`2026-12-18_074614_budget`): SpawnPacer held 1.1 × budget in ≥ 99.2% of its frames at 1, 2 and 4 ms; B2 overran in 60%, 37% and 10%. SPS latency 163 / 56 / 23 frames; at 1 ms its utilisation is 0.74, just under 0.75 (SC4 is defined at the 2 ms default; reported as it is).
+- **K** (`2026-12-18_075722_ksweep`): K = 0, 1, 2, 4 all met the 99% target; latency 55 to 60 frames. K barely matters at this workload; the default stays 2 and the docs no longer claim K = 2 is what buys adherence.
+- **SC7 overhead** (`2026-12-18_080237_overhead`): at a 1,000 ms budget SPS did 73.92 ms of spawn work per wave against B0's 74.23 (**ratio 1.00**, target ≤ 1.05); bookkeeping **0.41 µs per job** (median; 0.78 µs in the main batch), target ≤ 2 µs. Pass-through (`sp.Enabled 0`, metadata `pass-through` in every capture): 73.68 ms per wave.
+
+### Real-time confirmation (SC1)
+
+Batch `2026-12-18_080546_realtime`: no `-deterministic -FPS=60`, the game runs uncapped (about 2,400 frames per W window set), windows measured in seconds (05 L4). 4 runs each.
+
+| | B0 | B2 | SPS | SPP |
+|---|---|---|---|---|
+| Frames > 33.3 ms, W and D (sum) | 12 | 0 | **0** | **0** |
+| W max frame time, ms | 85.87 | 7.68 | 7.36 | 7.67 |
+| Spawn frames over 1.1 × budget | 100% | 233 of 572 (41%) | 4 of 916 (0.4%) | 1 of 193 (0.5%) |
+| Wave latency, frames (uncapped, so not comparable with fixed step) | 0 | 45.5 | 61.5 | 5 |
+| Wave latency, real ms (sum of those frames' FrameTime) | 0 | 242 [233–245] | 297 [295–362] | 30 [30–40] |
+
+SC1 holds under real frame deltas too. Uncapped, the frames are short (about 4.8 ms), so a paced wave completes in about 0.3 s of real time; at a 60 fps cap the same wave takes about 0.93 s (main batch).
+
+### SC6: pool memory
+
+Batch `2026-12-18_082000_memory` (SPS and SPP, 2 runs each, `-LLM`; never used for timing: LLM itself slows the frame, which is why its latencies are longer). LLM's `LLM/TrackedTotal`, median over each window (PRE = the second before a wave; live = from 1 s after the wave completed to the despawn).
+
+| | Wave 2 | Wave 3 |
+|---|---|---|
+| SPS before the wave (nothing alive, nothing parked) | 1315.6 MB | 1317.4 MB |
+| SPS with 500 live actors | 1333.9 MB | 1333.8 MB |
+| SPP before the wave (500 parked) | 1319.4 MB | 1320.8 MB |
+| SPP with 500 live actors | 1332.5 MB | 1333.8 MB |
+| **500 live actors** (SPS live − SPS before) | **18.3 MB (37 KB per actor)** | **16.4 MB (34 KB per actor)** |
+| **500 parked actors** (SPP before − SPS before) | **3.8 MB (7.8 KB per actor)** | **3.4 MB (7.0 KB per actor)** |
+| Parked → live, within the same SPP runs | 13.1 MB | 13.0 MB |
+
+- **SC6 met:** 500 parked actors cost about a fifth of the same 500 live (target: parked ≤ live + 5%). A parked actor keeps its objects but is hidden with collision off, so it has no render proxy and no physics state; making it live again recreates those (the 13 MB within one run).
+- **Uncertainty, stated:** the run ranges are about ±1.5 MB, so "parked" is 3.4–3.8 MB ± about 2 MB. The within-run parked → live difference (13.0–13.1 MB) agrees with it.
+- `PhysicalUsedMB` is too coarse for this: the allocator keeps freed memory, so SPS's PRE (after a despawn and GC) is the same as SPP's with 500 parked (1369.2 against 1369.0 MB, wave 2). That is why LLM is the SC6 measure (06 §43).
+
+### Phase 7 scalability: wave sizes 100 to 5,000
+
+Batches `2026-12-18_082154_n100` (3 waves, the default timing), `2026-12-18_082655_n2000` (3 waves; warm-up 15 s, life 10 s, cycle 20 s) and `2026-12-18_083753_n5000` (2 waves; warm-up 25 s, life 20 s, cycle 40 s), with the 500-actor main batch; B0, B2, SPS, SPP × 4 runs each, budget 2 ms, the same class mix and seed. Larger waves need longer lives and cycles so every wave can complete before its despawn. **The worst frame is taken over each wave's whole spawn span** (request to completion, `sc_report.py`), because at 2,000 and 5,000 actors a paced wave outlasts the fixed 4 s W window; on the main batch the two are identical.
+
+| Actors per wave | | B0 | B2 | SPS | SPP |
+|---|---|---|---|---|---|
+| 100 | worst frame, ms | 18.8 | 5.0 | 6.1 | 4.8 |
+| | latency, frames | 0 | 8 | 9 | 0.5 |
+| | over 1.1 × budget | all | 45 of 112 | 1 of 191 | 0 of 64 |
+| 500 | worst frame, ms | 80.9 | 7.2 | 7.1 | 8.0 |
+| | latency, frames | 0 | 41 | 56 | 5.5 |
+| 2,000 | worst frame, ms | 346.4 [322.1–362.6] | 14.8 [14.6–15.7] | 14.3 [13.5–20.2] | 13.8 [13.0–15.6] |
+| | latency, frames | 0 | 184 | 240 | 22 |
+| | over 1.1 × budget | all | 889 of 2,208 (W) | 4 of 3,288 | 1 of 508 |
+| | frames > 33.3 ms, W and D (4 runs) | 48 | 0 | 0 | 0 |
+| 5,000 | worst frame, ms | 762.9 [757.9–869.4] | 30.8 [28.3–31.6] | 29.2 [28.5–30.5] | 27.0 [25.9–28.7] |
+| | latency, frames | 0 | 424 | 533 | 50 |
+| | over 1.1 × budget | all | 708 of 1,920 (W) | 4 of 4,696 | 2 of 737 |
+| | frames > 33.3 ms, W and D (4 runs) | 37 | 0 | 0 | 0 |
+
+**What it shows:**
+- **B0's hitch grows linearly with the wave** (19 → 81 → 346 → 763 ms); it stays under 33.3 ms only at 100 actors. Its despawn also hitches from 2,000 actors (D max 57 and 165 ms).
+- **SpawnPacer's adherence doesn't degrade with size:** 99.5–100% of its frames within 1.1 × budget at every size, 0 forced. B2 overruns in 37–40% of its spawn frames at every size.
+- **At 100 actors SPS's worst frame (6.05 [5.31–6.48] ms) is a little higher than B2's (5.04 [4.53–5.82])**, with overlapping ranges: at that size a wave is a few frames of work for either, and no difference is claimed either way.
+- **SpawnPacer's worst frame grows only with what is already alive:** at 5,000 actors the frames near the end of a wave carry about 20 ms of live actors plus the 2 ms budget (SPP's W median with all 5,000 live is 22 ms). All paced configurations stay under 33.3 ms, but with little margin at 5,000: at that size the cost of the live actors, not their spawning, is what a game would have to address.
+- **Latency scales with the work:** the spawn path takes about 0.107 frames per actor (533 frames for 5,000), the time cap about 0.085; the pool path about 0.010 (50 frames for 5,000). Making 5,000 requests costs 0.76 ms in one frame (SPS; B2 0.09 ms), a cost outside the budget (02 §15, `SPBench/RequestMs`) that a game making very large batches would want to spread.
+- Every run in all three batches was valid (exit 0, every wave complete, 0 log errors or warnings).
+
+### Phase 7 stability: 150 waves per run
+
+Batch `2026-12-21_055754_stability` (job `20261221_055754_ea7ea4`, on the final build): SPS and SPP, 2 runs each in rotated order, **150 waves per run** at the usual timing (12 s cycle), budget 2 ms. That is 108,000 captured frames per run: **30 minutes of simulated time**. A fixed-step run isn't held to real time, so a run took 499–520 s of wall time. **No priming run** (`--no-prime`): the question here is how a run changes from its first wave to its last, so the first waves are data, and the same executable had just run the smoke test and seven soak runs. Every run: exit 0, 150 of 150 waves complete, 0 errors and 0 warnings in its log. Summaries: [windows](../Benchmarks/Summaries/2026-12-21_055754_stability_summary.md) · [SC and drift](../Benchmarks/Summaries/2026-12-21_055754_stability_sc.md).
+
+| Whole run, median [min–max] of the 2 runs | SPS | SPP |
+|---|---|---|
+| Frames over 33.3 ms, W and D (54,000 frames per run) | **0** | **0** |
+| W max frame time, ms | 9.79 [8.87–10.72] | 9.64 [9.59–9.68] |
+| D max frame time, ms | 12.82 [11.82–13.82] | 8.58 [8.20–8.96] |
+| GC window max, ms | 12.42 [12.40–12.44] | 13.68 [13.48–13.87] |
+| SpawnPacer work frames within 1.1 × budget (sum) | 19,915 of 20,029 (**99.43%**), 0 forced | 3,366 of 3,396 (**99.12%**), 0 forced |
+| Largest spawn work in one frame, ms (W) | 3.15 [2.45–3.85] | 2.38 [2.34–2.42] |
+| Wave latency, frames (median of 150) | 61 [60–62] | 5 [5–5] |
+| Utilisation | 0.87 | 0.94 |
+
+Across the run (`sc_report.py`'s drift table: the first 10 waves, the rest of the first third, the middle third, the last third; a run's value is the median over the part's waves, the largest for the longest wave and the worst frame, the sum for frame counts):
+
+| Config | Waves | Latency, frames | Longest wave, frames | Spawn work per wave, ms | Worst frame of the spawn span, ms | Idle frame time, ms | Work frames | Over 1.1 × budget |
+|---|---|---|---|---|---|---|---|---|
+| SPS | 1–10 | 52.8 [46.5–59.0] | 62 [54–71] | 93.10 [83.89–102.30] | 7.84 [7.55–8.12] | 3.16 [2.81–3.51] | 600 | 4 [2–6] |
+| SPS | 11–50 | 61.2 [61.0–61.5] | 73 [69–77] | 107.51 [107.09–107.93] | 8.41 [8.28–8.53] | 3.71 [3.55–3.87] | 2,700 | 12 [9–14] |
+| SPS | 51–100 | 59.8 [56.5–63.0] | 78 [69–88] | 103.96 [99.11–108.81] | 8.11 [8.06–8.15] | 3.85 [3.84–3.86] | 3,328 | 20 [17–24] |
+| SPS | 101–150 | 62.0 [61.0–63.0] | 95 [72–118] | 107.38 [105.61–109.16] | 8.94 [8.14–9.74] | 3.91 [3.85–3.97] | 3,386 | 21 [16–26] |
+| SPP | 1–10 | 5.0 [5.0–5.0] | 7 | 10.65 [10.59–10.71] | 7.77 [7.74–7.79] | 3.65 [3.59–3.71] | 114 | 0 [0–1] |
+| SPP | 11–50 | 5.0 [5.0–5.0] | 6 | 10.56 [10.36–10.76] | 8.79 [8.55–9.03] | 3.99 [3.90–4.08] | 454 | 6 [4–7] |
+| SPP | 51–100 | 5.0 [5.0–5.0] | 6 | 10.73 [10.69–10.78] | 8.79 [8.78–8.80] | 3.98 [3.85–4.10] | 556 | 2 [2–3] |
+| SPP | 101–150 | 4.5 [4.0–5.0] | 7 | 10.40 [10.06–10.73] | 8.63 [8.26–8.99] | 3.95 [3.86–4.04] | 574 | 6 [6–7] |
+
+("Idle frame time" is the median FrameTime of the second before each wave's request: nothing is spawning and, on the spawn path, nothing of the previous wave is left.)
+
+**What it shows:**
+- **No hitch in 600 waves** (300 on each path): 0 frames over 33.3 ms in W and D in every run. The worst frames of a whole run are 9–14 ms, including the GC frames.
+- **SC3 holds over a long run, with less margin than in the 3-wave batches:** 99.43% (SPS) and 99.12% (SPP) of SpawnPacer's work frames within 1.1 × budget, against 99.83% and 100% in the main batch. No frame was forced; the largest frame of spawn work was 3.85 ms (SPS, one run) and 2.47 ms (SPP, in a despawn window). The pool path sits closest to the 99% line: 30 of 3,396 frames over.
+- **The first waves are a ramp of the machine, not of SpawnPacer.** The idle frame time, in frames where SpawnPacer does nothing, rises from 3.16 ms (waves 1–10) to 3.85–3.91 ms and then stays there. The spawn work of a wave rises with it (93 → 104–108 ms), and so does the spawn path's latency (53 → 60–62 frames): when everything on the machine takes longer, a 2 ms budget holds fewer jobs. The pool path shows the same idle ramp (3.65 → 3.95–3.99 ms) with an unchanged latency of 5 frames. **The cause of the slowdown was not measured.** What the data does say: it is in frames without SpawnPacer work too, and the 3-wave traced runs made right after this batch on the same build have the usual pre-wave median (3.06–3.16 ms, against 3.00–3.19 in the main batch), so it comes with the long run, not with the build. A fixed-step run renders as fast as it can for more than 8 minutes; heat on a laptop is the likely cause **[inferred]**.
+- **After the ramp nothing drifts:** from the middle third to the last third the spawn path's latency is 59.8 [56.5–63.0] against 62.0 [61.0–63.0] frames (overlapping ranges), the idle frame 3.85 against 3.91 ms, and the over-budget share 0.60% against 0.62% of work frames. The pool path is flat throughout.
+- **One slow stretch, paid in latency:** wave 118 of SPS's first run took 118 frames (the next five longest waves in that run: 77–88). Its spawn work was 194 ms where its neighbours took 112–123 ms, so the same work briefly cost almost twice as much; no frame of it went over the budget and its utilisation was 0.82. That is the behaviour stated in 02 §13 and 12 item 2: a slow stretch costs latency, never the budget.
+- **Memory doesn't grow steadily.** `PhysicalUsedMB` before waves 3 / 50 / 100 / 150: SPS 1,348 / 1,364 / 1,370 / 1,358 MB; SPP 1,359 / 1,377 / 1,379 / 1,358 MB. It climbs by about 20 MB over the first 100 waves and is back near its start by wave 125. `PhysicalUsedMB` is coarse (the allocator keeps freed memory, see SC6), and this was a timing run without LLM, so this shows the absence of a steady leak of megabytes, not more.
+- **Not compared with other batches:** the frame times of this batch sit about 0.8 ms above the 3-wave batches' because of the ramp, so no number above is set against the main matrix.
+
+**The interrupted first attempt** (`2026-12-18_085903_stability`): the queue job was stopped during its fourth run. Its three complete runs stay in `Raw\` with the manifest; nothing here uses them.
+
+### Phase 8: Insights drill-down (where the time goes, not evidence)
+
+Batch `2026-12-21_063228_insights` (final build): run job `20261221_063228_36573c` (`run_bench.py --configs B0,B2,SPS,SPP --insights`: one priming run and 4 traced runs per configuration, `-trace=cpu,frame,bookmark -statnamedevents`, one `.utrace` of about 70 MB per run); export job `20261221_063725_9f79dc` (`Tools\insights_export.py`: Unreal Insights headless, the game thread's timer statistics, 68 s for 16 traces). [Summary](../Benchmarks/Summaries/2026-12-21_063228_insights_insights.md). A trace covers the whole run (start-up, the 5 s warm-up, 3 waves), and named events cost time themselves, so read these as a breakdown, never as results.
+
+**Per frame**, the largest exclusive timers are the same in all four configurations: the game thread waiting (`Game thread idle time` 1.13–1.17 ms, `WaitForTasks` 0.34–0.36 ms), then the live wave moving: `Phys SetBodyTransform`, `Component UpdateNavData`, `Component PostUpdateNavData` and `UpdateOverlaps`, each 0.11–0.15 ms per frame at 100–110 calls per frame (the drones, which move every tick; `SPDrone` 0.73–0.77 ms inclusive per frame). Averaged over a run in which the wave is alive for less than half the frames, that is consistent with the 1.3 ms by which the W window's median sits above the pre-wave median in every configuration, the root cause of SC2's missed p99 bound **[inferred: the traced figure is an average with tracing overhead, not the untraced 1.3 ms itself]**.
+
+**Per whole run**, the engine's own spawn, destroy and purge timers (total inclusive ms, median of 4 traced runs; calls per run in brackets; inclusive timers contain each other, so compare along a row):
+
+| Timer | B0 burst | B2 time cap | SPS | SPP |
+|---|---|---|---|---|
+| `SpawnActor` | 230.1 (1,522) | 301.4 (1,522) | 186.8 (1,522) | 60.1 (522) |
+| `ConstructObject` | 58.9 (8,964) | 78.6 (8,964) | 79.9 (8,963) | 48.7 (4,183) |
+| `STAT_AActor_RegisterAllComponents` | 86.0 (1,522) | 116.6 (1,522) | 117.0 (1,522) | 35.4 (522) |
+| `UActorComponent::CreatePhysicsState` | 40.7 (5,708) | 58.4 (5,708) | 60.1 (5,708) | 19.4 (1,928) |
+| `AddPrimitive (GT)` | 31.5 (4,182) | 37.9 (4,182) | 39.4 (4,182) | 14.7 (1,822) |
+| `PostActorConstruction` | 109.4 (1,522) | 126.6 (1,522) | 129.6 (1,522) | 44.6 (522) |
+| `Actor BeginPlay` | 108.6 (1,527) | 125.5 (1,527) | 128.4 (1,527) | 44.1 (527) |
+| `Destroy Actor` | 27.2 (1,505) | 29.1 (1,505) | 31.0 (1,505) | 0.2 (5) |
+| `UnregisterComponent` | 20.2 (5,708) | 21.3 (5,708) | 22.9 (5,708) | 3.2 (1,928) |
+| `IncrementalPurgeGarbage` | 52.4 (12) | 52.8 (12) | 50.3 (12) | 60.7 (12) |
+
+(`SpawnActor` isn't comparable between B0/B2 and SPS: a plain spawn runs `PostActorConstruction` inside it, a deferred one after it. 1,522 spawns = 3 waves of 500 and 22 other actors, the same 22 in every configuration.)
+
+**What it shows:**
+- **The same engine work costs more when it is spread, and it costs B2 and SPS the same.** With identical call counts, construction takes 33–36% longer than in B0's one-frame burst, component registration 36%, physics-state creation 44–48%, `AddPrimitive` 20–25%, and `PostActorConstruction` (construction script and BeginPlay, mostly the calibrated BeginPlay loop) 16–18%. B2 and SPS are within 4% of each other on every one of these. So the extra total work of paced spawning (11 §2) is inside the engine's own scopes: a few actors spawned per frame, between the rest of the frame's work, instead of 500 back to back. SpawnPacer's own code is not where it goes (SC7 measured that directly). Colder caches remain the likely reason **[inferred]**; the trace shows where, not why.
+- **Not explained by these scopes:** in the untraced main batch SPS did about 10% more spawn work per wave than B2 (100 against 91 ms). The traced engine scopes differ by 4% at most, and tracing changes what it measures, so that difference stays open.
+- **The pool avoids the work instead of spreading it:** 522 `SpawnActor` calls per run instead of 1,522 (500 of them the pool fill during the warm-up), 5 `Destroy Actor` calls instead of 1,505, and no registration or physics-state creation during a wave.
+- **The purge after the scripted GC isn't cheaper with the pool in these traces** (`IncrementalPurgeGarbage` 60.7 ms against 50–53 ms over the whole run, start-up included). The untraced main batch showed lighter GC frames with a pool (GC-window median 5.1 against 6.8–7.6 ms). The two measure different things, and only the untraced one is a result; the traced figure is recorded here because it doesn't point the same way.
+
+**Every traced run ended with exit code 777003**, after its capture, run report and log were complete (3 waves, capture finalised, 0 log errors, `Log file closed` as the last line). The engine defines 777003 as `CrashReporterCrashed` (`Core/Public/GenericPlatform/GenericPlatformCrashContext.h:45`), raised when the crash-reporting thread itself fails and terminates the process (`Core/Private/Windows/WindowsPlatformCrashContext.cpp:1345`). UE5-UpdateBudget isolated the same code to file tracing in a packaged build on this engine (no trace: exit 0). `run_bench.py` treats any non-zero exit as a failed run, so its window summary for this batch lists all 16 runs as excluded and is empty; the timer export reads the traces themselves and doesn't depend on it. The per-run timer exports (`Summaries\<run>_timers.csv`, 16 files of about 0.6 MB) stay local like the raw captures; the summary above is in git.
+
+### Phase 9: code review (written self-review)
+
+Read file by file without tools that start agents (owner's rule for Stage A): the plugin (`SpawnPacerSubsystem`, scheduler, cost model, verifier, settings), the game module's Stage A code (`SPLeakyGrunt`, the soak mode, `TimedRequest`), the tests and the Python tools. Earlier steps' reviews are recorded in their sections above (S3–S7).
+
+**Fixed:**
+- **Fresh snapshots outlived the pooled actors SpawnPacer destroyed** (a full pool's overflow, or a parked actor destroyed behind the pool's back). `TObjectKey` kept a stale entry from ever matching a new actor, so it was a memory leak while the verifier was on, never a wrong result. Fixed in the `Destroy` job and `SweepPool`; test `SnapshotsGoWithTheirActors` (05 I2, L2). Still open, stated: an actor destroyed by gameplay while live keeps its snapshot (02 §13 item 14).
+
+**Weaknesses kept, each stated where it lives (07, 11, 02 §13):**
+- `ASPLeakyGrunt::SeededLeak` is a static, process-wide setting. Fine for a single-world soak run; two worlds in one process would share it. It is demo code, not plugin code.
+- The soak builds string keys per acquire for its report (soak mode only, never in a timing run).
+- Pass-through (`sp.Enabled 0`) still stages Deferred and PerComponent requests and doesn't count cold jobs; it is "SpawnPacer without a budget", not "no SpawnPacer" (02 §13 item 11).
+- The verifier exports every property as text: correct and simple, but too slow to leave on in a shipped game (02 §13 item 7).
+- Reuse placement applies a native root's template transform only; a Blueprint root from the construction script gets the request's transform as it is (02 §13 item 10).
+- The Blueprint surface is tested through reflection, not from a Blueprint asset in PIE (02 §13 item 12).
+- Settings are read once per world; a change in Project Settings applies to the next world (the cvars are the live override). Intentional, so a run can't change halfway.
+- The benchmark director sets its class rules in code and bypasses the settings on purpose: a benchmark must not depend on a developer's local settings.
+- One slow stretch inflates the cost model's deviation for a while (S6, round 6); latency pays, never the budget (12 item 2).
+- The queue's compaction copies up to a few hundred requests (tens of µs in a frame, measured as the bookkeeping p99, 11 §3).
+- A seeded defect can register as two leak kinds at once (07); the soak's verdict requires the seeded kind and lists the others.
+
+**Review of the review (2026-12-21).** The Phase 9 fix and the documents written with it were left unbuilt when the work was paused, so before anything was built the diff was read again line by line against the code and the engine source. Result: the fix is correct as written (the test's three expectations follow from `ResolvePool`, the `Destroy` job and `SweepPool`); one sentence about its cost in timing runs was wrong ("one hash of an empty map": an empty map returns before hashing, `SparseSet.h.inl:905–913`) and is corrected in 05; and two more weaknesses were found and are stated rather than fixed, because neither can occur in this project's runs and each fix would add code with no test to justify it here:
+- Switching the verifier on mid-session gives actors that already lived a late snapshot, so a constant leak they already carry is never reported (02 §13 item 15, 07).
+- The `Destroy` job doesn't read `AActor::Destroy`'s result; where the engine can refuse a destroy (a replicated actor on a client, `LevelActor.cpp:877–881`) the request would still end as completed (02 §13 item 16, 07).
+
+### Success criteria: final verdict
+
+Targets as fixed in 01 §6.4 before any SpawnPacer code; nothing was changed after the data.
+
+| # | Criterion | Result | Data |
+|---|---|---|---|
+| SC1 | 0 frames > 33.3 ms in W and D, every SPS/SPP run, fixed step and uncapped | ✅ **Met.** 0 in 6 + 6 fixed-step runs and 4 + 4 real-time runs (B0: 18 and 12). B1–B3 also have 0 at this workload, so SC1 doesn't separate SpawnPacer from the paced baselines | `main`, `realtime` |
+| SC2 | W max < 33.3 ms and below every baseline with non-overlapping ranges; p99 ≤ pre-wave median + budget + 1 ms | ❌ **Not met.** Max < 33.3 ms ✅ (SPS 7.13, SPP 7.95), below B0 and B3 with separated ranges, but **overlapping B1's and B2's**. p99 missed by 0.19 ms (SPS) and 0.29 ms (SPP); root cause: the window holds the live wave's own cost, which already puts B0's p99 at 6.34 ms (above) | `main` |
+| SC3 | ≤ 1.1 × budget in ≥ 99% of SpawnPacer work frames; forced listed | ✅ **Met.** SPS 99.83% (2 of 1,182 over, 0 forced); SPP 100% (230 of 230). Comparison: B2 63%, B1 31% within. Also met at 1 ms (99.2%, 2 forced) and 4 ms (100%), and in real time (99.6%, 99.5%) | `main`, `budget`, `realtime` |
+| SC4 | Latency for all; utilisation ≥ 0.75 | ✅ **Met at the 2 ms default:** utilisation 0.89 (SPS), 0.90 (SPP). Latency: B0 0, B3 0, B1 35, B2 41, **SPS 56**, **SPP 5.5** frames. At 1 ms SPS's utilisation is 0.74 (reported) | `main`, `budget` |
+| SC5 | 10,000 cycles: 0 leaks on clean classes; each of 6 seeded kinds detected in 100%; timer fires 0 times | ✅ **Met** after a real defect was found and fixed (above): 10,000 of 10,000 acquires verified in every run, 0 leaks on the clean classes, 1,990 of 1,990 detected for each kind, 0 timer firings; identical on the final build | `073250_soak`, `2026-12-21_055452_soak` |
+| SC6 | Parked ≤ live + 5% (LLM), in MB and KB per actor | ✅ **Met.** Parked 3.4–3.8 MB (7–8 KB per actor), live 16.4–18.3 MB (34–37 KB per actor) | `memory` |
+| SC7 | SPS at 1,000 ms ≤ 1.05 × B0's spawn work per wave; bookkeeping median ≤ 2 µs per job | ✅ **Met.** Ratio 1.00 (73.92 against 74.23 ms); 0.41 µs per job (0.78 in the main batch, 1.6 at 1 ms) | `overhead`, `main`, `budget` |
+
+**Honest reading:** SpawnPacer's measurable win is **budget adherence** (SC3) at the same or lower worst frame, with no measurable scheduling overhead (SC7) and a verified pool (SC5) that is also the fastest paced way to bring a wave in (5.5 frames) and cheap to keep parked (SC6). It does **not** beat the paced baselines on the worst frame by a margin larger than run-to-run noise (SC2), and its spawn path costs 15 more frames of latency than the time cap.
+
+### What remains not done, and why
+
+- **The demo recording:** Stage B's job, by the owner's brief.
+- **A Blueprint asset driving the API in PIE:** PIE needs the interactive editor, which the unattended queue doesn't run; the reflection test covers the same call path (02 §13 item 12).
+- **A shipped game's content:** the demo classes are synthetic, calibrated to realistic per-actor costs (02 §13 item 13).
+- **The Test build configuration:** the launcher engine can't build it (01 §7); every number is from Development.
+- **A long run in real time:** the stability batch is fixed step like every headline batch (30 minutes of simulated time in about 8.5 minutes of wall time). Uncapped real time is covered by the 3-wave real-time batch only.
+- **The cause of the slowdown during a long run's first minutes:** seen in the idle frames too and reported; no temperature or clock-frequency data was recorded, so heat is an inference.
+- **Why SPS does about 10% more spawn work per wave than B2** in the untraced main batch: the traced engine scopes don't show it (Insights section).
+- **The two late review findings** (a late snapshot when the verifier is switched on mid-session; `Destroy`'s result not read): stated in 02 §13 items 15–16, not fixed, because neither can occur in this project's runs.

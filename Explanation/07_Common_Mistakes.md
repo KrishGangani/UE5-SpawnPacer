@@ -126,10 +126,47 @@
 | ⚠ caught: **a run that starts before its pre-warm finished** | Wave 1 completes early: pre-warmed actors' BeginPlay counted as wave actors | The warm-up waits for the pre-warm, and the run fails after a timeout | Lower the warm-up and watch the director's log |
 | **Calling the `I`-class function instead of `Execute_`** | A Blueprint implementation never runs | `ISpawnPacerPoolable::Execute_OnPoolReleased(Actor)` (06 §30) | A Blueprint poolable that prints |
 
-## Reset verifier (step S8, partial)
+## Reset verifier (step S8)
 
 | Mistake | How to spot it | How to prevent it | How to debug it |
 |---|---|---|---|
 | **Snapshotting "fresh" after first use** | The verifier never reports the leaks of the first life | Snapshot when the actor first finishes spawning, before `OnSpawned` (05 I2) | Seed a leak in the first life only |
 | **Comparing values that every reuse changes** | Every acquire reports leaks | Ignore the transform, and a class's per-spawn parameters (`SetClassVerifierIgnore`) | Log the leak's `Where` |
 | **Expecting it to see plain C++ members** | A leak in a non-`UPROPERTY` field passes | Keep per-life gameplay state in `UPROPERTY`s | Stated limit (02 §13) |
+| ⚠ caught (Stage A): **placing a reused actor with the request's transform as it is** | The clean-class soak's first run: every acquire of every class reported `Root.RelativeScale3D` (fresh 0.3, now 1.0); 10,000 "leaks" with no seeded defect | Place the root as `PostSpawnInitialize` does: the class's root template transform × the request's transform (05 H2). The B3 baseline had the same bug | The verifier's log line names the property with both values; then read `AActor::PostSpawnInitialize` (`Actor.cpp:4312–4321`) |
+| **"Fixing" a false positive by ignoring the property without asking why it differs** | The same report as above | Find what changed it first. Here it was a real placement defect, fixed and tested (`ReusedActorIsPlacedAsAFreshSpawn`); only then was scale added to the ignore list, as a per-spawn parameter with a written reason | Compare a reused actor with a fresh spawn of the **same** request |
+| ⚠ caught (Phase 9 review): **a per-actor side table that only ever grows** | `FreshSnapshots` kept the snapshot of every pooled actor destroyed because its pool was full; nothing failed, memory just grew while the verifier was on | Remove the entry wherever the owner sees the actor go: the `Destroy` job and the pool sweep (05 I2). `TObjectKey` keeps a stale entry from matching a new actor, but it doesn't free it | Count the table (`GetNumFreshSnapshots`) before and after a churn; test `SnapshotsGoWithTheirActors` |
+| **Switching the verifier on after actors have already lived** (kept, stated: 02 §13 item 15) | An actor spawned while the verifier was off is first snapshot at its next acquire, after use: a leak that is already there and constant becomes part of its "fresh" state and is never reported | Switch it on before a pooled class's first spawn (`bVerifyReset` in the settings, or `sp.Pool.VerifyReset 1` on the command line), as the soak does | Compare `GetNumFreshSnapshots()` with the number of pooled actors alive right after the first wave |
+| **Ignoring `Destroy()`'s result** (kept, stated: 02 §13 item 16) | A request reported as completed whose actor is still alive (possible only where the engine refuses the destroy, e.g. a replicated actor on a client) | Read the result where a refusal is possible; this project's worlds are single-player | `IsValid(Actor)` after the batch completes |
+| **One defect counted as one kind** | A seeded "component added" also shows as an `ActorProperty` leak (`InstanceComponents`), and an attached actor as a `ComponentProperty` leak (the root's `AttachChildren`) | Judge detection by "the seeded kind was found", and report the companion kinds instead of failing on them (05 J4) | The verifier test lists every leak it finds (09) |
+
+## Soak, settings, cvars and Blueprint surface (Stage A: S8's rest, S9)
+
+| Mistake | How to spot it | How to prevent it | How to debug it |
+|---|---|---|---|
+| **A soak instrument the verifier can see** | The use-timer counter shows up as a leak | Keep instruments in plain members (`UseTimerFires`), state in `UPROPERTY`s (05 J2) | Read the leak's `Where` |
+| **A use timer bound through a lambda** | `ClearAllTimersForObject` misses it and it fires after reuse | Bind timers to a member function (or a weak lambda), so the timer manager knows the object (`TimerManager.cpp:463–488`) | The soak's `use_timer_fires` column |
+| **Counting verified acquires loosely** ("at least N − 50") | A verifier hook that silently skips acquires still passes | `verified == acquired` exactly (05 J4) | Compare both counts in the report |
+| **Settings read every frame** | A string lookup or a class load inside the frame | Read once per world in `Initialize` (`ApplySettings`); the cvars are the live override | Insights: `ApplySettings` appears once per world |
+| **`LoadSynchronous` during play** | A hitch when a rule's Blueprint class is first loaded | Resolve rules at world start only | A stat or Insights capture at world start |
+| **Cheat cvars** | `-ini:` or `[ConsoleVariables]` silently does nothing | `ECVF_Default` (06 §36) | The capture's `SPPacing` metadata shows the mode actually used |
+| **A test that changes a cvar or the settings default and doesn't restore it** | Later tests behave differently depending on order | `FScopedCVar`, `ON_SCOPE_EXIT` (05 L2) | Run one test alone and in the full set |
+| **`SaveConfig` in a test with the default arguments** | The settings defaults change for every later test | `bAllowCopyToDefaultObject = false` and a scratch file (06 §40) | Print `GetDefault<USpawnPacerSettings>()` before and after |
+| **Exposing a function with `TFunction` or rvalue parameters to Blueprint** | UHT error, or a node nobody can call | A Blueprint wrapper with plain parameters and an event (`RequestSpawnFromBlueprint`) | — |
+| **Binding a dynamic delegate to a non-`UFUNCTION`** | Nothing is called; an ensure at bind time | Every handler is a `UFUNCTION` | The listener test (05 L2) |
+| **`BlueprintPure` on something with side effects** | It runs once per connected pin | Pure only for getters (`GetNumPending`, `GetNumParked`, `GetBudgetMs`) | — |
+
+
+## Benchmark campaign and analysis (Phase 8, Stage A)
+
+| Mistake | How to spot it | How to prevent it | How to debug it |
+|---|---|---|---|
+| ⚠ caught: **passing an engine flag as a separate word to a Python option** (`--extra -LLM`) | argparse stops with "expected one argument"; a chained queue job carries on with the next batch, so only the log shows it | `--extra=-LLM` (08) | Read the job log, not just the exit code: campaign 1 exited 0 with one batch missing |
+| ⚠ caught: **a fixed analysis window shorter than the event** | At 2,000 and 5,000 actors a paced wave takes 4–9 s, past the 4 s W window; W's max would miss its last frames | Measure over the event itself: the spawn span (`sc_report.py`, 05 L4). Check the new measure against the old where both apply (equal on the 500-actor batch) | Compare a wave's latency with the window length |
+| ⚠ caught: **converting frames to ms with a fixed rate in an uncapped run** | Real-time latency of "1,025 ms" for a wave that took 0.3 s | Sum the frames' own `FrameTime` when the run is uncapped | Check `arguments.realtime` in the manifest |
+| **A bound whose reference ignores part of the load** (SC2's p99: pre-wave median + budget + 1 ms) | Even B0, with no spawn work in those frames, breaks the bound | Define a bound against a reference that holds the same steady load (here: the wave's live actors), before measuring. This one was fixed before the code and is reported as missed, not redefined (09) | Compute the statistic for a configuration that does none of the measured work |
+| **Tuning a parameter after seeing which value wins** | A K sweep picks the value that looks best on the benchmark it was measured on | Keep the pre-registered value unless a reason other than "it scored better" exists; narrow the claim instead (11 §1) | — |
+| ⚠ caught: **reading a long run's first waves as the system's behaviour** | In the 150-wave runs the spawn path's latency rose from 53 to 62 frames over the first 50 waves | Look at a frame in which the system does nothing: the idle frame time rose from 3.2 to 3.9 ms too, so the machine slowed (a fixed-step run renders uncapped), not SpawnPacer. Report parts of a long run, never one median (05 L4) | `sc_report.py`'s drift table; compare with a short run made right after |
+| ⚠ caught: **looking for spawn cost in a per-frame top list** | The Insights top 25 per frame is the same in every configuration: waiting and the drones' movement | Sum the spawn scopes over the whole run and compare the same scope between configurations (05 M1) | The per-run table in `<batch>_insights.md` |
+| **Treating a traced run's exit code as a result** | Every traced packaged run ends with 777003 after a complete capture | Know the engine's exit codes (`GenericPlatformCrashContext.h:45`); keep traced runs out of every measured table anyway (09) | The run's log ends with `Log file closed` |
+| **Reading memory from `PhysicalUsedMB`** | Freed memory isn't returned at once: a world after despawn looks the same as one with 500 parked actors | LLM's `LLM/TrackedTotal`, in `-LLM` runs only (06 §43) | Compare PRE windows of SPS and SPP |

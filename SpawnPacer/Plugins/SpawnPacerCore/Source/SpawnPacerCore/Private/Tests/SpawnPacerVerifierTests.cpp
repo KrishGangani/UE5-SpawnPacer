@@ -123,4 +123,40 @@ bool FSpawnPacerVerifierIgnoreTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Phase 9 review: a fresh snapshot lives as long as its actor. A pooled actor SpawnPacer destroys (its pool is full), or
+// one found destroyed in its pool, takes its snapshot with it; before the fix both stayed until the world ended.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpawnPacerVerifierSnapshotLifetimeTest, "SpawnPacer.Verifier.SnapshotsGoWithTheirActors", SpawnPacerTests::Flags)
+bool FSpawnPacerVerifierSnapshotLifetimeTest::RunTest(const FString& Parameters)
+{
+	FTestPacerWorld Test;
+	if (!Test.IsReady(*this))
+	{
+		return false;
+	}
+	Test.Pacer->SetVerifyReset(true);
+	Test.Pacer->SetClassPoolCap(ASpawnPacerTestPoolActor::StaticClass(), 1);
+	const TArray<TWeakObjectPtr<ASpawnPacerTestPoolActor>> Actors = SpawnPooled(Test, 2);
+	if (!TestEqual(TEXT("spawned"), Actors.Num(), 2))
+	{
+		return false;
+	}
+	TestEqual(TEXT("one snapshot per pooled actor"), Test.Pacer->GetNumFreshSnapshots(), 2);
+
+	ReleaseAll(Test, Actors); // the first is parked; the pool is then full, so the second is destroyed
+	TestEqual(TEXT("parked"), Test.Pacer->GetNumParked(ASpawnPacerTestPoolActor::StaticClass()), 1);
+	TestEqual(TEXT("the destroyed actor's snapshot is gone"), Test.Pacer->GetNumFreshSnapshots(), 1);
+
+	// The parked one, destroyed behind the pool's back, is swept at the next acquire attempt; the new actor gets its own.
+	for (const TWeakObjectPtr<ASpawnPacerTestPoolActor>& Actor : Actors)
+	{
+		if (Actor.IsValid())
+		{
+			Actor->Destroy();
+		}
+	}
+	TestEqual(TEXT("a new actor spawned"), SpawnPooled(Test, 1).Num(), 1);
+	TestEqual(TEXT("only the new actor's snapshot is left"), Test.Pacer->GetNumFreshSnapshots(), 1);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

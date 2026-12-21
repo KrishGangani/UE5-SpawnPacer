@@ -157,6 +157,7 @@ void USpawnPacerSubsystem::SweepPool(UClass* Class)
 				return false;
 			}
 			ParkedActors.Remove(Parked.Key);
+			FreshSnapshots.Remove(Parked.Key); // its snapshot goes with it (Phase 9 review)
 			return true;
 		});
 	}
@@ -678,6 +679,9 @@ bool USpawnPacerSubsystem::RunStage(FSpawnPacerRequest& Request)
 		const bool bValid = IsValid(Actor);
 		if (bValid)
 		{
+			// The snapshot of a pooled actor destroyed here (its pool was full) would otherwise stay until the world ends
+			// (Phase 9 review). One destroyed by gameplay outside SpawnPacer still keeps its snapshot (02 section 13).
+			FreshSnapshots.Remove(Actor);
 			Actor->Destroy();
 		}
 		// Cancelled (a half-spawned actor cleaned up); else done, or dropped if its actor was already destroyed behind

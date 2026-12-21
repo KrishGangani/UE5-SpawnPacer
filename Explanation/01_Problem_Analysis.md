@@ -134,6 +134,8 @@ Because the step is fixed, every window covers the same frames in every configur
 
 *After the S3 baseline batch (09 S3), stated plainly and without changing any target:* at this workload every paced baseline already has 0 frames over 33.3 ms, so SC1 must still pass but can't separate SpawnPacer from existing patterns. The comparison rests on SC2–SC4 (B2 exceeds 1.1 × its budget in 37% of its spawn frames) and on the pool criteria SC5–SC6.
 
+*Outcome (Stage A, 2026-12-18 to 2026-12-21), with the targets below unchanged:* SC1, SC3, SC4, SC5, SC6 and SC7 met; **SC2 not met** (worst frame not separated from B1/B2 beyond run ranges; p99 bound missed by 0.19–0.29 ms because the wave window also holds the live wave's own cost). Evidence and root causes: [09, Mega-polish finish](09_Testing_And_Benchmarks.md#mega-polish-finish-stage-a-2026-12-18).
+
 | # | Criterion | Threshold |
 |---|---|---|
 | SC1 | **No hitch frames during waves** | Frames over 33.3 ms inside W **and** D: B0–B3 counts reported; SPS and SPP: **0 in every run**, fixed-step and in the uncapped real-time confirmation run. GC frames are reported separately (H5), not hidden |

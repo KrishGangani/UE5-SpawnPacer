@@ -2,7 +2,7 @@
 
 > *"This was the problem. This was my investigation. This was my solution. These were my technical decisions. This was how I measured the results."*
 
-**Status (2026-11-21):** Phases 1–4 are done: problem analysis (`01`), verified research (`01b`), final architecture v1.0 (`02`), build steps (`03`), and the UE project foundation (plugin and module skeletons, built and smoke-run through the machine queue; `09` Phase 4). **No system code and no results exist yet.**
+**Status (2026-12-21):** engineering complete. Phases 1–9 are done and Phase 10's documents, charts and results are written; the recorded demo is produced separately. 6 of 7 success criteria are met; SC2 (a worst frame separated from the paced baselines, and a p99 bound) is not, with its root cause in `09`. Results: [README](../README.md#benchmark-results), evidence: [09](09_Testing_And_Benchmarks.md#mega-polish-finish-stage-a-2026-12-18).
 
 ---
 
@@ -31,7 +31,7 @@
 - An on-screen frame-time graph with two lines drawn on it: 16.7 ms (60 fps) and 33.3 ms (a visible hitch).
 - A text overlay with the active configuration and the wave's completion time.
 
-*The before/after pictures below are what the hypotheses (01 §4) predict. The recorded demo will show what Phase 8 actually measures, including anything that turns out differently.*
+*The before/after pictures below were written in Phase 1 as predictions (01 §4). What Phase 8 measured (09, Stage A): B0 spikes to about 81 ms on every wave as predicted; B1 and B2 stayed under 33.3 ms (their overruns are of the budget, not hitches); B3's one-frame activation peaked at about 15 ms, not a hitch; SPS and SPP stayed under 33.3 ms in every run, with spawn work under the budget line in 99.8% and 100% of frames; SPP's GC frames were lighter, as predicted; and the soak printed 0 leaks on clean classes with every seeded leak caught, after it first caught a real placement bug.*
 
 **Before** (B0 plain `SpawnActor`, then B1–B3)
 - B0: the whole wave appears in one frame, and the graph shows a single tall spike far above 33.3 ms. The despawn and the garbage collection after it spike again.
